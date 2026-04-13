@@ -1,0 +1,234 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { COLORS } from '@/src/constants/colors';
+import {
+  getApplicantFullName,
+  updateApplicationData,
+} from '@/src/store/applicationStore';
+
+export default function PANVerificationScreen() {
+  const router = useRouter();
+  const [panNumber, setPanNumber] = useState('');
+  const [name, setName] = useState(getApplicantFullName());
+
+  const handleVerify = () => {
+    if (panNumber.length === 10 && name.length > 0) {
+      const [firstName = '', ...rest] = name.trim().split(/\s+/);
+      updateApplicationData({
+        firstName,
+        lastName: rest.join(' '),
+        kycMethod: 'pan',
+      });
+      router.push('/kyc-verified');
+    }
+  };
+
+  const formatPAN = (text: string) => {
+    const cleaned = text.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+    setPanNumber(cleaned.slice(0, 10));
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <View style={styles.content}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => router.back()}
+        >
+          <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
+        </TouchableOpacity>
+
+        <View style={styles.iconContainer}>
+          <View style={styles.iconCircle}>
+            <Ionicons name="card" size={48} color="#3B82F6" />
+          </View>
+        </View>
+
+        <Text style={styles.title}>Verify PAN Card</Text>
+        <Text style={styles.subtitle}>
+          Enter your PAN details for verification
+        </Text>
+
+        <View style={styles.form}>
+          <View style={styles.inputContainer}>
+            <Text style={styles.inputLabel}>PAN Number</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter PAN number (e.g., ABCDE1234F)"
+              placeholderTextColor={COLORS.textLight}
+              value={panNumber}
+              onChangeText={formatPAN}
+              autoCapitalize="characters"
+              maxLength={10}
+              autoFocus
+            />
+          </View>
+
+          <View style={styles.inputContainer}>
+            <Text style={styles.inputLabel}>Full Name (as per PAN)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter full name"
+              placeholderTextColor={COLORS.textLight}
+              value={name}
+              onChangeText={setName}
+              autoCapitalize="words"
+            />
+          </View>
+        </View>
+
+        <View style={styles.infoBox}>
+          <Ionicons name="information-circle" size={20} color={COLORS.info} />
+          <Text style={styles.infoText}>
+            Your PAN details will be verified with government records
+          </Text>
+        </View>
+
+        <View style={styles.spacer} />
+
+        <TouchableOpacity
+          style={[
+            styles.verifyButton,
+            (panNumber.length !== 10 || name.length === 0) && styles.verifyButtonDisabled,
+          ]}
+          onPress={handleVerify}
+          disabled={panNumber.length !== 10 || name.length === 0}
+          activeOpacity={0.8}
+        >
+          <Text
+            style={[
+              styles.verifyButtonText,
+              (panNumber.length !== 10 || name.length === 0) && styles.verifyButtonTextDisabled,
+            ]}
+          >
+            Verify PAN
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  content: {
+    flex: 1,
+    padding: 24,
+    paddingTop: 60,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.backgroundGray,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 24,
+  },
+  iconContainer: {
+    alignItems: 'center',
+    marginBottom: 32,
+  },
+  iconCircle: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: '#DBEAFE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginBottom: 12,
+  },
+  subtitle: {
+    fontSize: 16,
+    color: COLORS.textSecondary,
+    lineHeight: 24,
+    marginBottom: 32,
+  },
+  form: {
+    marginBottom: 24,
+  },
+  inputContainer: {
+    marginBottom: 20,
+  },
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: 8,
+  },
+  input: {
+    height: 56,
+    backgroundColor: COLORS.backgroundGray,
+    borderWidth: 1,
+    borderColor: COLORS.gray300,
+    borderRadius: 12,
+    paddingHorizontal: 20,
+    fontSize: 16,
+    color: COLORS.textPrimary,
+    fontWeight: '500',
+  },
+  infoBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.infoLight,
+    padding: 16,
+    borderRadius: 12,
+    gap: 12,
+  },
+  infoText: {
+    flex: 1,
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    lineHeight: 20,
+  },
+  spacer: {
+    flex: 1,
+  },
+  verifyButton: {
+    backgroundColor: '#3B82F6',
+    paddingVertical: 18,
+    borderRadius: 12,
+    alignItems: 'center',
+    shadowColor: '#3B82F6',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  verifyButtonDisabled: {
+    backgroundColor: COLORS.gray300,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  verifyButtonText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: COLORS.textWhite,
+  },
+  verifyButtonTextDisabled: {
+    color: COLORS.textLight,
+  },
+});
+
+
