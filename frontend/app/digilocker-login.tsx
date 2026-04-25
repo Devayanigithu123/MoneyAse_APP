@@ -11,20 +11,30 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '@/src/constants/colors';
+import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
 import { updateApplicationData } from '@/src/store/applicationStore';
+import { getShadowStyle } from '@/src/utils/shadows';
+import { validateAadhaar } from '@/src/utils/validation';
 
 export default function DigilockerLoginScreen() {
   const router = useRouter();
+  const { showModal, showToast } = useFeedback();
   const [aadhaarNumber, setAadhaarNumber] = useState('');
 
   const handleContinue = () => {
-    if (aadhaarNumber.length === 12) {
-      updateApplicationData({
-        aadhaar: aadhaarNumber,
-        kycMethod: 'digilocker',
-      });
-      router.push('/aadhaar-otp');
+    const error = validateAadhaar(aadhaarNumber);
+
+    if (error) {
+      showModal('Check Aadhaar number', error);
+      return;
     }
+
+    updateApplicationData({
+      aadhaar: aadhaarNumber,
+      kycMethod: 'digilocker',
+    });
+    showToast('DigiLocker OTP sent for Aadhaar verification.', 'success');
+    router.push('/aadhaar-otp');
   };
 
   const formatAadhaar = (text: string) => {
@@ -106,7 +116,7 @@ export default function DigilockerLoginScreen() {
 
         {/* Footer */}
         <Text style={styles.footerText}>
-          Don't have DigiLocker?{' '}
+          Don&apos;t have DigiLocker?{' '}
           <Text style={styles.footerLink}>Sign Up</Text>
         </Text>
       </View>
@@ -214,16 +224,10 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     marginBottom: 16,
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
+    ...getShadowStyle({ opacity: 0.18, radius: 10, y: 5, blur: 12 }),
   },
   continueButtonDisabled: {
     backgroundColor: COLORS.gray300,
-    shadowOpacity: 0,
-    elevation: 0,
   },
   continueButtonText: {
     fontSize: 18,
@@ -244,5 +248,3 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 });
-
-

@@ -11,25 +11,56 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '@/src/constants/colors';
+import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
 import {
   getApplicantFullName,
   updateApplicationData,
 } from '@/src/store/applicationStore';
+import { verifyPan } from '@/src/services/backendApi';
+import { getShadowStyle } from '@/src/utils/shadows';
+import { validatePan } from '@/src/utils/validation';
 
 export default function PANVerificationScreen() {
   const router = useRouter();
+  const { showModal, showToast } = useFeedback();
   const [panNumber, setPanNumber] = useState('');
   const [name, setName] = useState(getApplicantFullName());
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleVerify = () => {
-    if (panNumber.length === 10 && name.length > 0) {
+  const handleVerify = async () => {
+    const panError = validatePan(panNumber);
+
+    if (panError) {
+      showModal('Check PAN details', panError);
+      return;
+    }
+
+    if (!name.trim()) {
+      showModal('Check PAN details', 'Enter the full name as per PAN.');
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      await verifyPan({ panNumber, name });
+
       const [firstName = '', ...rest] = name.trim().split(/\s+/);
       updateApplicationData({
         firstName,
         lastName: rest.join(' '),
         kycMethod: 'pan',
       });
+      showToast('PAN verification completed.', 'success');
       router.push('/kyc-verified');
+    } catch (requestError) {
+      showModal(
+        'PAN verification failed',
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to verify PAN. Please try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -105,7 +136,7 @@ export default function PANVerificationScreen() {
             (panNumber.length !== 10 || name.length === 0) && styles.verifyButtonDisabled,
           ]}
           onPress={handleVerify}
-          disabled={panNumber.length !== 10 || name.length === 0}
+          disabled={panNumber.length !== 10 || name.length === 0 || isSubmitting}
           activeOpacity={0.8}
         >
           <Text
@@ -114,7 +145,7 @@ export default function PANVerificationScreen() {
               (panNumber.length !== 10 || name.length === 0) && styles.verifyButtonTextDisabled,
             ]}
           >
-            Verify PAN
+            {isSubmitting ? 'Verifying...' : 'Verify PAN'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -210,16 +241,10 @@ const styles = StyleSheet.create({
     paddingVertical: 18,
     borderRadius: 12,
     alignItems: 'center',
-    shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
+    ...getShadowStyle({ opacity: 0.18, radius: 10, y: 5, blur: 12 }),
   },
   verifyButtonDisabled: {
     backgroundColor: COLORS.gray300,
-    shadowOpacity: 0,
-    elevation: 0,
   },
   verifyButtonText: {
     fontSize: 18,
@@ -230,5 +255,3 @@ const styles = StyleSheet.create({
     color: COLORS.textLight,
   },
 });
-
-

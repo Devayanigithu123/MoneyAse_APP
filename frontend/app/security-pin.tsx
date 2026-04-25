@@ -11,6 +11,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '@/src/constants/colors';
+import { getShadowStyle } from '@/src/utils/shadows';
 
 export default function SecurityPINScreen() {
   const router = useRouter();
@@ -219,16 +220,10 @@ const styles = StyleSheet.create({
     paddingVertical: 18,
     borderRadius: 12,
     alignItems: 'center',
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
+    ...getShadowStyle({ opacity: 0.18, radius: 10, y: 5, blur: 12 }),
   },
   continueButtonDisabled: {
     backgroundColor: COLORS.gray300,
-    shadowOpacity: 0,
-    elevation: 0,
   },
   continueButtonText: {
     fontSize: 18,
@@ -239,5 +234,4 @@ const styles = StyleSheet.create({
     color: COLORS.textLight,
   },
 });
-
 

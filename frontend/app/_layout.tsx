@@ -3,26 +3,29 @@ import { Slot } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 import { COLORS } from '@/src/constants/colors';
+import { AppProviders } from '@/src/providers/AppProviders';
 
 export default function RootLayout() {
   return (
-    <View style={styles.container}>
-      <View pointerEvents="none" style={styles.overlayLayer}>
-        <View style={[styles.shape, styles.haloTopLeft]} />
-        <View style={[styles.shape, styles.haloRight]} />
-        <View style={[styles.shape, styles.haloBottom]} />
-        <View style={[styles.shape, styles.ribbonOne]} />
-        <View style={[styles.shape, styles.ribbonTwo]} />
-        <View style={[styles.shape, styles.ringOne]} />
-        <View style={[styles.shape, styles.ringTwo]} />
-        <View style={styles.softOverlay} />
-      </View>
+    <AppProviders>
+      <View style={styles.container}>
+        <View style={styles.overlayLayer}>
+          <View style={[styles.shape, styles.haloTopLeft]} />
+          <View style={[styles.shape, styles.haloRight]} />
+          <View style={[styles.shape, styles.haloBottom]} />
+          <View style={[styles.shape, styles.ribbonOne]} />
+          <View style={[styles.shape, styles.ribbonTwo]} />
+          <View style={[styles.shape, styles.ringOne]} />
+          <View style={[styles.shape, styles.ringTwo]} />
+          <View style={styles.softOverlay} />
+        </View>
 
-      <StatusBar style="dark" />
-      <View style={styles.contentLayer}>
-        <Slot />
+        <StatusBar style="dark" />
+        <View style={styles.contentLayer}>
+          <Slot />
+        </View>
       </View>
-    </View>
+    </AppProviders>
   );
 }
 
@@ -38,6 +41,7 @@ const styles = StyleSheet.create({
   overlayLayer: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 0,
+    pointerEvents: 'none',
   },
   shape: {
     position: 'absolute',
@@ -106,11 +110,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   softOverlay: {
-    position: 'absolute',
-    inset: 0,
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(255, 255, 255, 0.01)',
     zIndex: 0,
   },
 });
-
-

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { create } from 'zustand';
 
 export type KYCMethod = 'digilocker' | 'pan';
 
@@ -20,6 +20,16 @@ export type ApplicationData = {
   kycMethod: KYCMethod;
   selfieUri: string | null;
   agreementAccepted: boolean;
+  phoneVerified: boolean;
+  otpLastSentAt: string | null;
+  notificationOptIn: boolean;
+  backendToken: string | null;
+  backendApplicantId: number | null;
+};
+
+type ApplicationStoreState = ApplicationData & {
+  updateApplicationData: (patch: Partial<ApplicationData>) => void;
+  resetApplicationData: () => void;
 };
 
 export const DEFAULT_APPLICATION_DATA: ApplicationData = {
@@ -40,52 +50,50 @@ export const DEFAULT_APPLICATION_DATA: ApplicationData = {
   kycMethod: 'digilocker',
   selfieUri: null,
   agreementAccepted: false,
+  phoneVerified: false,
+  otpLastSentAt: null,
+  notificationOptIn: false,
+  backendToken: null,
+  backendApplicantId: null,
 };
 
-let applicationState: ApplicationData = { ...DEFAULT_APPLICATION_DATA };
-
-const listeners = new Set<() => void>();
-
-function emitChange() {
-  listeners.forEach((listener) => listener());
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getSnapshot() {
-  return applicationState;
-}
+const useApplicationZustandStore = create<ApplicationStoreState>((set) => ({
+  ...DEFAULT_APPLICATION_DATA,
+  updateApplicationData: (patch) => set((state) => ({ ...state, ...patch })),
+  resetApplicationData: () => set(() => ({ ...DEFAULT_APPLICATION_DATA })),
+}));
 
 export function useApplicationStore() {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const {
+    updateApplicationData: _updateApplicationData,
+    resetApplicationData: _resetApplicationData,
+    ...applicationData
+  } = useApplicationZustandStore();
+
+  return applicationData;
 }
 
 export function updateApplicationData(patch: Partial<ApplicationData>) {
-  applicationState = {
-    ...applicationState,
-    ...patch,
-  };
-
-  emitChange();
+  useApplicationZustandStore.getState().updateApplicationData(patch);
 }
 
 export function resetApplicationData() {
-  applicationState = { ...DEFAULT_APPLICATION_DATA };
-  emitChange();
+  useApplicationZustandStore.getState().resetApplicationData();
 }
 
 export function getApplicationData() {
-  return applicationState;
+  const {
+    updateApplicationData: _update,
+    resetApplicationData: _reset,
+    ...applicationData
+  } = useApplicationZustandStore.getState();
+
+  return applicationData;
 }
 
 export function getApplicantFullName() {
-  return `${applicationState.firstName} ${applicationState.lastName}`.trim();
+  const state = getApplicationData();
+  return `${state.firstName} ${state.lastName}`.trim();
 }
 
 export function getMaskedAadhaar(aadhaar: string) {

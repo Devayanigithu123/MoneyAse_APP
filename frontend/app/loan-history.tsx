@@ -1,7 +1,6 @@
 import React from 'react';
 import {
-  Alert,
-  ScrollView,
+  ActivityIndicator,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -10,238 +9,227 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '@/src/constants/colors';
-import { MOCK_LOANS } from '@/src/constants/mockData';
+import { AppButton } from '@/src/components/common/AppButton';
+import { AppCard } from '@/src/components/common/AppCard';
+import { AppHeader } from '@/src/components/common/AppHeader';
+import { AppScreen } from '@/src/components/layout/AppScreen';
+import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
+import { useLoanHistoryData } from '@/src/hooks/useAppData';
 
 export default function LoanHistoryScreen() {
   const router = useRouter();
-  const historyLoans = MOCK_LOANS.slice(1);
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'active':
-        return COLORS.success;
-      case 'completed':
-        return COLORS.info;
-      case 'pending':
-        return COLORS.warning;
-      default:
-        return COLORS.gray400;
-    }
-  };
-
-  const handleDownload = (loanNumber: string) => {
-    Alert.alert('Download', `Downloading statement for ${loanNumber}`);
-  };
+  const { showToast } = useFeedback();
+  const { data, isLoading } = useLoanHistoryData();
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Loan History</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+    <AppScreen scroll contentStyle={styles.container}>
+      <AppHeader title="Loan History" />
+      <Text style={styles.subtitle}>Repayment progress, completed closures, and flexible repayment actions live here.</Text>
 
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-        <View style={styles.content}>
-          <Text style={styles.subtitle}>Previous and other loan records</Text>
-
-          {historyLoans.map((loan) => (
-            <View key={loan.id} style={styles.loanCard}>
-              <View style={styles.loanHeader}>
-                <View>
-                  <Text style={styles.loanType}>{loan.type}</Text>
-                  <Text style={styles.loanNumber}>{loan.loanNumber}</Text>
-                </View>
-                <View
-                  style={[
-                    styles.statusBadge,
-                    { backgroundColor: getStatusColor(loan.status) + '20' },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.statusText,
-                      { color: getStatusColor(loan.status) },
-                    ]}
-                  >
-                    {loan.status.toUpperCase()}
-                  </Text>
-                </View>
+      {isLoading ? (
+        <View style={styles.loadingState}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+          <Text style={styles.loadingText}>Loading loan records...</Text>
+        </View>
+      ) : (
+        data?.map((loan) => (
+          <AppCard key={loan.id} style={styles.loanCard}>
+            <View style={styles.loanHeader}>
+              <View>
+                <Text style={styles.loanType}>{loan.type}</Text>
+                <Text style={styles.loanNumber}>{loan.loanNumber}</Text>
               </View>
-
-              <View style={styles.loanDetails}>
-                <View style={styles.loanDetailItem}>
-                  <Text style={styles.loanDetailLabel}>Loan Amount</Text>
-                  <Text style={styles.loanDetailValue}>{loan.amount}</Text>
-                </View>
-                <View style={styles.loanDetailItem}>
-                  <Text style={styles.loanDetailLabel}>Monthly EMI</Text>
-                  <Text style={styles.loanDetailValue}>{loan.emi}</Text>
-                </View>
-                <View style={styles.loanDetailItem}>
-                  <Text style={styles.loanDetailLabel}>Next Due Date</Text>
-                  <Text style={styles.loanDetailValue}>{loan.dueDate}</Text>
-                </View>
+              <View
+                style={[
+                  styles.statusPill,
+                  loan.status === 'completed'
+                    ? styles.statusCompleted
+                    : loan.status === 'active'
+                      ? styles.statusActive
+                      : styles.statusPending,
+                ]}
+              >
+                <Text style={styles.statusText}>{loan.status.toUpperCase()}</Text>
               </View>
+            </View>
 
+            <View style={styles.detailsRow}>
+              <View style={styles.detailItem}>
+                <Text style={styles.detailLabel}>Loan amount</Text>
+                <Text style={styles.detailValue}>{loan.amount}</Text>
+              </View>
+              <View style={styles.detailItem}>
+                <Text style={styles.detailLabel}>Outstanding</Text>
+                <Text style={styles.detailValue}>{loan.outstandingAmount}</Text>
+              </View>
+            </View>
+
+            <View style={styles.detailsRow}>
+              <View style={styles.detailItem}>
+                <Text style={styles.detailLabel}>EMI</Text>
+                <Text style={styles.detailValue}>{loan.emi}</Text>
+              </View>
+              <View style={styles.detailItem}>
+                <Text style={styles.detailLabel}>Due date</Text>
+                <Text style={styles.detailValue}>{loan.dueDate}</Text>
+              </View>
+            </View>
+
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${loan.progress * 100}%` }]} />
+            </View>
+            <Text style={styles.progressText}>{Math.round(loan.progress * 100)}% repaid</Text>
+
+            <View style={styles.actionRow}>
               {loan.status === 'active' ? (
-                <View style={styles.loanProgressContainer}>
-                  <View style={styles.loanProgressBar}>
-                    <View
-                      style={[
-                        styles.loanProgressFill,
-                        { width: `${loan.progress * 100}%` },
-                      ]}
+                <>
+                  <View style={styles.actionHalf}>
+                    <AppButton
+                      label="Repay"
+                      icon="wallet-outline"
+                      onPress={() => router.push(`/loan-repayment?loanId=${loan.id}`)}
                     />
                   </View>
-                  <Text style={styles.loanProgressText}>
-                    {Math.round(loan.progress * 100)}% Paid
-                  </Text>
-                </View>
-              ) : null}
-
-              <TouchableOpacity
-                style={styles.downloadButton}
-                onPress={() => handleDownload(loan.loanNumber)}
-              >
-                <Ionicons name="download-outline" size={18} color={COLORS.primary} />
-                <Text style={styles.downloadButtonText}>Download Statement</Text>
-              </TouchableOpacity>
+                  <View style={styles.actionHalf}>
+                    <AppButton
+                      label="Statement"
+                      icon="download-outline"
+                      variant="secondary"
+                      onPress={() => showToast(`Statement queued for ${loan.loanNumber}.`, 'info')}
+                    />
+                  </View>
+                </>
+              ) : (
+                <AppButton
+                  label="Download statement"
+                  icon="download-outline"
+                  variant="secondary"
+                  onPress={() => showToast(`Statement queued for ${loan.loanNumber}.`, 'info')}
+                />
+              )}
             </View>
-          ))}
-        </View>
-      </ScrollView>
-    </View>
+          </AppCard>
+        ))
+      )}
+
+      <TouchableOpacity style={styles.backLink} onPress={() => router.push('/dashboard')}>
+        <Ionicons name="arrow-back" size={16} color={COLORS.primary} />
+        <Text style={styles.backLinkText}>Back to dashboard</Text>
+      </TouchableOpacity>
+    </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    padding: 20,
     backgroundColor: COLORS.background,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 56,
-    paddingBottom: 18,
-  },
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: COLORS.backgroundGray,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  headerSpacer: {
-    width: 42,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  content: {
-    paddingHorizontal: 24,
-    paddingBottom: 28,
-  },
   subtitle: {
-    fontSize: 14,
     color: COLORS.textSecondary,
-    marginBottom: 16,
+    fontSize: 14,
+    lineHeight: 21,
+    marginBottom: 18,
+  },
+  loadingState: {
+    alignItems: 'center',
+    paddingVertical: 60,
+    gap: 12,
+  },
+  loadingText: {
+    color: COLORS.textSecondary,
   },
   loanCard: {
-    backgroundColor: COLORS.backgroundGray,
-    borderRadius: 20,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: COLORS.gray200,
     marginBottom: 16,
   },
   loanHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 16,
+    gap: 12,
+    marginBottom: 14,
   },
   loanType: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '800',
     color: COLORS.textPrimary,
     marginBottom: 4,
   },
   loanNumber: {
-    fontSize: 12,
     color: COLORS.textSecondary,
+    fontSize: 12,
   },
-  statusBadge: {
+  statusPill: {
+    borderRadius: 999,
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
+    paddingVertical: 7,
+  },
+  statusActive: {
+    backgroundColor: COLORS.successLight,
+  },
+  statusCompleted: {
+    backgroundColor: COLORS.infoLight,
+  },
+  statusPending: {
+    backgroundColor: COLORS.warningLight,
   },
   statusText: {
     fontSize: 11,
-    fontWeight: '700',
-  },
-  loanDetails: {
-    gap: 12,
-    marginBottom: 16,
-  },
-  loanDetailItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  loanDetailLabel: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-  },
-  loanDetailValue: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '800',
     color: COLORS.textPrimary,
   },
-  loanProgressContainer: {
-    marginBottom: 16,
+  detailsRow: {
+    flexDirection: 'row',
+    gap: 14,
+    marginBottom: 12,
   },
-  loanProgressBar: {
-    height: 8,
+  detailItem: {
+    flex: 1,
+  },
+  detailLabel: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    marginBottom: 4,
+  },
+  detailValue: {
+    color: COLORS.textPrimary,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  progressTrack: {
+    height: 10,
     backgroundColor: COLORS.gray200,
     borderRadius: 999,
     overflow: 'hidden',
+    marginTop: 2,
     marginBottom: 8,
   },
-  loanProgressFill: {
+  progressFill: {
     height: '100%',
     backgroundColor: COLORS.success,
+    borderRadius: 999,
   },
-  loanProgressText: {
+  progressText: {
+    textAlign: 'right',
     fontSize: 12,
     color: COLORS.textSecondary,
-    textAlign: 'right',
+    marginBottom: 16,
   },
-  downloadButton: {
+  actionRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.accentLight,
-    borderRadius: 12,
-    paddingVertical: 13,
-    gap: 8,
+    gap: 12,
   },
-  downloadButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
+  actionHalf: {
+    flex: 1,
+  },
+  backLink: {
+    marginTop: 10,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
+  backLinkText: {
     color: COLORS.primary,
+    fontWeight: '700',
   },
 });
-
-
-

@@ -1,67 +1,88 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  TextInput,
-  KeyboardAvoidingView,
-  Platform,
   Image,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '@/src/constants/colors';
+import { AppButton } from '@/src/components/common/AppButton';
+import { AppScreen } from '@/src/components/layout/AppScreen';
+import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
+import { updateApplicationData } from '@/src/store/applicationStore';
+import { sendOtp, shouldUseBackend } from '@/src/services/backendApi';
+import { digitsOnly, validatePhone } from '@/src/utils/validation';
+
+const journeyLogo = require('../assets/images/logoDashboard.png');
 
 export default function PhoneScreen() {
   const router = useRouter();
+  const { showModal, showToast } = useFeedback();
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleContinue = () => {
-    if (phoneNumber.length === 10) {
+  const isValid = useMemo(() => /^\d{10}$/.test(phoneNumber), [phoneNumber]);
+
+  const handleContinue = async () => {
+    const error = validatePhone(phoneNumber);
+
+    if (error) {
+      showModal('Check mobile number', error);
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      await sendOtp(phoneNumber);
+
+      updateApplicationData({
+        mobile: phoneNumber,
+        otpLastSentAt: new Date().toISOString(),
+      });
+      showToast('OTP sent to your mobile number.', 'success');
       router.push('/otp');
+    } catch (requestError) {
+      showModal(
+        'OTP request failed',
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to send OTP. Please check the backend URL and try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const formatPhoneNumber = (text: string) => {
-    const cleaned = text.replace(/\D/g, '');
-    setPhoneNumber(cleaned.slice(0, 10));
-  };
-
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <View style={styles.content}>
-        {/* Header */}
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-        >
-          <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
+    <AppScreen contentStyle={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+          <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
         </TouchableOpacity>
 
-        {/* Logo */}
-        <View style={styles.logoContainer}>
-          <Image
-            source={{
-              uri: 'https://customer-assets.emergentagent.com/job_74f8e0e1-146e-409d-97a7-731cc89afc46/artifacts/fujk9b1s_image.png',
-            }}
-            style={styles.logo}
-            resizeMode="contain"
-          />
+        <Image source={journeyLogo} style={styles.logo} resizeMode="contain" />
+      </View>
+
+      <View style={styles.heroCopy}>
+        <Text style={styles.heroLabel}>Secure sign in</Text>
+        <Text style={styles.heroTitle}>Enter your mobile number</Text>
+        <Text style={styles.heroSubtitle}>
+          OTP verification keeps your loan activity and reminders connected to one secure account.
+        </Text>
+      </View>
+
+      <View style={styles.formCard}>
+        <View style={styles.infoRow}>
+          <Ionicons name="flash-outline" size={18} color={COLORS.primary} />
+          <Text style={styles.infoText}>Fast OTP login with safer session handling</Text>
         </View>
 
-        <View style={styles.headerContent}>
-          <Text style={styles.title}>Enter Mobile Number</Text>
-          <Text style={styles.subtitle}>
-            We'll send you an OTP to verify your number
-          </Text>
-        </View>
-
-        {/* Phone Input */}
-        <View style={styles.inputContainer}>
+        <Text style={styles.label}>Mobile number</Text>
+        <View style={styles.inputShell}>
           <View style={styles.countryCode}>
             <Text style={styles.countryCodeText}>+91</Text>
           </View>
@@ -72,54 +93,42 @@ export default function PhoneScreen() {
             keyboardType="phone-pad"
             maxLength={10}
             value={phoneNumber}
-            onChangeText={formatPhoneNumber}
+            onChangeText={(value) => setPhoneNumber(digitsOnly(value, 10))}
             autoFocus
           />
         </View>
 
-        {/* Info */}
-        <View style={styles.infoBox}>
-          <Ionicons
-            name="shield-checkmark-outline"
-            size={18}
-            color={COLORS.success}
-          />
-          <Text style={styles.infoText}>
-            Your number is safe with us and will not be shared
-          </Text>
+        <View style={styles.benefits}>
+          {[
+            'Repayments and alerts stay linked.',
+            'Your progress resumes cleanly.',
+          ].map((item) => (
+            <View key={item} style={styles.benefitRow}>
+              <Ionicons name="checkmark-circle" size={18} color={COLORS.success} />
+              <Text style={styles.benefitText}>{item}</Text>
+            </View>
+          ))}
         </View>
 
-        {/* Spacer */}
-        <View style={styles.spacer} />
-
-        {/* Continue Button */}
-        <TouchableOpacity
-          style={[
-            styles.continueButton,
-            phoneNumber.length !== 10 && styles.continueButtonDisabled,
-          ]}
+        <AppButton
+          label="Send OTP"
+          icon="arrow-forward"
           onPress={handleContinue}
-          disabled={phoneNumber.length !== 10}
-          activeOpacity={0.8}
-        >
-          <Text
-            style={[
-              styles.continueButtonText,
-              phoneNumber.length !== 10 && styles.continueButtonTextDisabled,
-            ]}
-          >
-            Send OTP
-          </Text>
-        </TouchableOpacity>
+          disabled={!isValid}
+          loading={isSubmitting}
+        />
 
-        {/* Terms */}
+        {!shouldUseBackend() ? (
+          <Text style={styles.demoModeText}>
+            Demo mode: add EXPO_PUBLIC_API_BASE_URL in .env to call the backend.
+          </Text>
+        ) : null}
+
         <Text style={styles.termsText}>
-          By continuing, you agree to our{' '}
-          <Text style={styles.termsLink}>Terms & Conditions</Text> and{' '}
-          <Text style={styles.termsLink}>Privacy Policy</Text>
+          By continuing, you agree to our <Text style={styles.termsLink}>Terms &amp; Conditions</Text> and <Text style={styles.termsLink}>Privacy Policy</Text>.
         </Text>
       </View>
-    </KeyboardAvoidingView>
+    </AppScreen>
   );
 }
 
@@ -127,128 +136,141 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
+    padding: 16,
   },
-  content: {
-    flex: 1,
-    padding: 24,
-    paddingTop: 60,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
+    marginBottom: 16,
+    position: 'relative',
   },
   backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    position: 'absolute',
+    left: 0,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: COLORS.backgroundGray,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 24,
-  },
-  logoContainer: {
-    alignItems: 'center',
-    marginBottom: 32,
+    borderWidth: 1,
+    borderColor: COLORS.gray200,
   },
   logo: {
-    width: 120,
-    height: 60,
+    width: 156,
+    height: 40,
   },
-  headerContent: {
-    marginBottom: 40,
+  heroCopy: {
+    gap: 6,
+    marginBottom: 14,
   },
-  title: {
-    fontSize: 28,
+  heroLabel: {
+    color: COLORS.primary,
+    fontSize: 12,
     fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginBottom: 12,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
   },
-  subtitle: {
-    fontSize: 16,
+  heroTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: '800',
+  },
+  heroSubtitle: {
     color: COLORS.textSecondary,
-    lineHeight: 24,
+    fontSize: 13,
+    lineHeight: 18,
   },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  countryCode: {
-    height: 56,
-    paddingHorizontal: 20,
-    backgroundColor: COLORS.backgroundGray,
-    borderWidth: 1,
-    borderColor: COLORS.gray300,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  countryCodeText: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-  },
-  input: {
-    flex: 1,
-    height: 56,
-    backgroundColor: COLORS.backgroundGray,
-    borderWidth: 1,
-    borderColor: COLORS.gray300,
-    borderRadius: 12,
-    paddingHorizontal: 20,
-    fontSize: 18,
-    color: COLORS.textPrimary,
-    fontWeight: '500',
-  },
-  infoBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.successLight,
+  formCard: {
+    marginTop: 4,
+    borderRadius: 22,
     padding: 16,
-    borderRadius: 12,
-    gap: 12,
+    backgroundColor: COLORS.backgroundGray,
+    borderWidth: 1,
+    borderColor: COLORS.gray200,
+    gap: 14,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: COLORS.infoLight,
+    borderRadius: 14,
+    padding: 12,
   },
   infoText: {
     flex: 1,
-    fontSize: 14,
     color: COLORS.textSecondary,
-    lineHeight: 20,
+    lineHeight: 18,
+    fontSize: 12,
   },
-  spacer: {
-    flex: 1,
+  label: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
   },
-  continueButton: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: 18,
-    borderRadius: 12,
+  inputShell: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  countryCode: {
+    width: 72,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: COLORS.surfaceTint,
+    borderWidth: 1,
+    borderColor: COLORS.gray200,
     alignItems: 'center',
-    marginBottom: 16,
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
+    justifyContent: 'center',
   },
-  continueButtonDisabled: {
-    backgroundColor: COLORS.gray300,
-    shadowOpacity: 0,
-    elevation: 0,
+  countryCodeText: {
+    color: COLORS.textPrimary,
+    fontSize: 16,
+    fontWeight: '700',
   },
-  continueButtonText: {
-    fontSize: 18,
+  input: {
+    flex: 1,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: COLORS.surfaceTint,
+    borderWidth: 1,
+    borderColor: COLORS.gray200,
+    paddingHorizontal: 18,
+    fontSize: 16,
+    color: COLORS.textPrimary,
     fontWeight: '600',
-    color: COLORS.textWhite,
   },
-  continueButtonTextDisabled: {
-    color: COLORS.textLight,
+  benefits: {
+    gap: 8,
+  },
+  benefitRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  benefitText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    color: COLORS.textSecondary,
   },
   termsText: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
+    fontSize: 11,
+    lineHeight: 16,
     textAlign: 'center',
-    lineHeight: 20,
+    color: COLORS.textSecondary,
   },
   termsLink: {
     color: COLORS.primary,
-    fontWeight: '600',
+    fontWeight: '700',
+  },
+  demoModeText: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    lineHeight: 16,
+    textAlign: 'center',
   },
 });
-
-

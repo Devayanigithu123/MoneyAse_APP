@@ -1,37 +1,31 @@
+import { APP_COLORS } from '@/src/theme/tokens';
+
 export const COLORS = {
-  // Primary colors
-  primary: '#173B8F',
-  primaryLight: '#3C74F0',
-  primaryDark: '#112B6B',
-  
-  // Accent colors
-  accent: '#73A8FF',
-  accentLight: '#DCEAFF',
-  
-  // Background colors
-  background: '#F4F8FF',
-  backgroundGray: '#FFFFFF',
-  backgroundLight: '#EAF1FF',
-  
-  // Text colors
-  textPrimary: '#1B2A4A',
-  textSecondary: '#5E7097',
-  textLight: '#8EA0C1',
-  textWhite: '#FFFFFF',
-  
-  // Status colors
-  success: '#10B981',
-  successLight: '#D1FAE5',
-  warning: '#F59E0B',
-  warningLight: '#FEF3C7',
-  error: '#EF4444',
-  errorLight: '#FEE2E2',
-  info: '#3B82F6',
-  infoLight: '#DBEAFE',
-  
-  // Neutral colors
+  primary: APP_COLORS.primary,
+  primaryLight: APP_COLORS.accent,
+  primaryDark: APP_COLORS.primaryDeep,
+  accent: APP_COLORS.accent,
+  accentLight: APP_COLORS.accentSoft,
+  background: APP_COLORS.surfaceMuted,
+  backgroundGray: APP_COLORS.surface,
+  backgroundLight: APP_COLORS.surfaceTint,
+  surfaceTint: APP_COLORS.surfaceTint,
+  border: APP_COLORS.border,
+  textPrimary: APP_COLORS.textPrimary,
+  textSecondary: APP_COLORS.textSecondary,
+  textLight: APP_COLORS.textMuted,
+  textMuted: APP_COLORS.textMuted,
+  textWhite: APP_COLORS.textWhite,
+  success: APP_COLORS.success,
+  successLight: APP_COLORS.successSoft,
+  warning: APP_COLORS.warning,
+  warningLight: APP_COLORS.warningSoft,
+  error: APP_COLORS.danger,
+  errorLight: APP_COLORS.dangerSoft,
+  info: APP_COLORS.accent,
+  infoLight: APP_COLORS.accentSoft,
   gray100: '#EEF3FF',
-  gray200: '#DCE6F8',
+  gray200: APP_COLORS.border,
   gray300: '#C9D5EC',
   gray400: '#A1B0CF',
   gray500: '#6D7FA3',
@@ -39,12 +33,9 @@ export const COLORS = {
   gray700: '#3C4E70',
   gray800: '#253757',
   gray900: '#111F3A',
-  
-  // Gradient colors
-  gradientStart: '#173B8F',
-  gradientEnd: '#70A4FF',
-  
-  // Shadow
-  shadow: 'rgba(23, 59, 143, 0.12)',
-  shadowDark: 'rgba(17, 31, 58, 0.24)',
-};
+  gradientStart: APP_COLORS.primary,
+  gradientEnd: APP_COLORS.accent,
+  shadow: APP_COLORS.shadow,
+  shadowDark: APP_COLORS.shadowDark,
+  overlay: APP_COLORS.overlay,
+} as const;

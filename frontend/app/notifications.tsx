@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  ScrollView,
+  ActivityIndicator,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -9,92 +9,137 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '@/src/constants/colors';
-import { MOCK_NOTIFICATIONS } from '@/src/constants/mockData';
+import { AppButton } from '@/src/components/common/AppButton';
+import { AppCard } from '@/src/components/common/AppCard';
+import { AppHeader } from '@/src/components/common/AppHeader';
+import { AppScreen } from '@/src/components/layout/AppScreen';
+import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
+import { useMarkNotificationRead, useNotificationsData } from '@/src/hooks/useAppData';
+import { getApplicationData } from '@/src/store/applicationStore';
+import { scheduleRepaymentReminder } from '@/src/services/notifications';
 
 export default function NotificationsScreen() {
   const router = useRouter();
+  const { showToast } = useFeedback();
+  const { data, isLoading } = useNotificationsData();
+  const markRead = useMarkNotificationRead();
+  const application = getApplicationData();
+
+  const handleAction = async (notificationId: string, category: string) => {
+    await markRead.mutateAsync(notificationId);
+
+    if (category === 'repayment') {
+      router.push('/loan-repayment?loanId=1');
+      return;
+    }
+
+    if (category === 'support') {
+      router.push('/account-details');
+      return;
+    }
+
+    router.push('/dashboard');
+  };
+
+  const handleReminderPreview = async () => {
+    const scheduled = await scheduleRepaymentReminder();
+    showToast(
+      scheduled
+        ? 'Repayment reminder scheduled on your device.'
+        : application.notificationOptIn
+          ? 'Reminder preview works on supported device builds.'
+          : 'Enable notifications during onboarding to test this flow.',
+      scheduled ? 'success' : 'warning'
+    );
+  };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Notifications</Text>
-        <View style={styles.headerSpacer} />
+    <AppScreen scroll contentStyle={styles.container}>
+      <AppHeader title="Notifications" />
+
+      <View style={styles.heroCard}>
+        <Text style={styles.heroTitle}>Notification flows</Text>
+        <Text style={styles.heroText}>
+          This screen now supports cached notification data, read-state transitions, and optional device reminder scheduling.
+        </Text>
+        <AppButton
+          label="Schedule reminder preview"
+          icon="notifications-outline"
+          variant="secondary"
+          onPress={handleReminderPreview}
+        />
       </View>
 
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-        <View style={styles.content}>
-          {MOCK_NOTIFICATIONS.map((item) => (
-            <View key={item.id} style={styles.notificationCard}>
-              <View style={styles.notificationTopRow}>
-                <View style={styles.titleRow}>
-                  <Text style={styles.notificationTitle}>{item.title}</Text>
-                  {item.unread ? <View style={styles.unreadDot} /> : null}
-                </View>
-                <Text style={styles.notificationTime}>{item.time}</Text>
-              </View>
-
-              <Text style={styles.notificationMessage}>{item.message}</Text>
-            </View>
-          ))}
+      {isLoading ? (
+        <View style={styles.loadingState}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+          <Text style={styles.loadingText}>Loading updates...</Text>
         </View>
-      </ScrollView>
-    </View>
+      ) : (
+        data?.map((item) => (
+          <AppCard key={item.id} style={styles.notificationCard}>
+            <View style={styles.notificationHeader}>
+              <View style={styles.titleRow}>
+                <Text style={styles.notificationTitle}>{item.title}</Text>
+                {item.unread ? <View style={styles.unreadDot} /> : null}
+              </View>
+              <Text style={styles.notificationTime}>{item.time}</Text>
+            </View>
+
+            <Text style={styles.notificationMessage}>{item.message}</Text>
+
+            <TouchableOpacity
+              style={styles.actionLink}
+              onPress={() => handleAction(item.id, item.category)}
+              activeOpacity={0.88}
+            >
+              <Ionicons name="arrow-forward" size={14} color={COLORS.primary} />
+              <Text style={styles.actionText}>{item.actionLabel ?? 'Open'}</Text>
+            </TouchableOpacity>
+          </AppCard>
+        ))
+      )}
+    </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    padding: 20,
     backgroundColor: COLORS.background,
+    gap: 16,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 56,
-    paddingBottom: 18,
+  heroCard: {
+    backgroundColor: COLORS.surfaceTint,
+    borderRadius: 22,
+    padding: 18,
+    gap: 12,
   },
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: COLORS.backgroundGray,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+  heroTitle: {
+    fontSize: 22,
+    fontWeight: '800',
     color: COLORS.textPrimary,
   },
-  headerSpacer: {
-    width: 42,
+  heroText: {
+    color: COLORS.textSecondary,
+    lineHeight: 21,
+    fontSize: 14,
   },
-  scrollView: {
-    flex: 1,
+  loadingState: {
+    alignItems: 'center',
+    paddingVertical: 60,
+    gap: 10,
   },
-  content: {
-    paddingHorizontal: 24,
-    paddingBottom: 28,
+  loadingText: {
+    color: COLORS.textSecondary,
   },
   notificationCard: {
-    backgroundColor: COLORS.backgroundGray,
-    borderRadius: 18,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: COLORS.gray200,
-    marginBottom: 14,
+    gap: 12,
   },
-  notificationTopRow: {
+  notificationHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 10,
-    marginBottom: 10,
+    gap: 12,
   },
   titleRow: {
     flexDirection: 'row',
@@ -104,7 +149,7 @@ const styles = StyleSheet.create({
   },
   notificationTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
     color: COLORS.textPrimary,
   },
   unreadDot: {
@@ -121,5 +166,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
     color: COLORS.textSecondary,
+  },
+  actionLink: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  actionText: {
+    color: COLORS.primary,
+    fontWeight: '700',
   },
 });

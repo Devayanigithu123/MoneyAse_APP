@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -13,11 +12,14 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '@/src/constants/colors';
+import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
 import {
   ApplicationData,
   getApplicationData,
   updateApplicationData,
 } from '@/src/store/applicationStore';
+import { shouldUseBackend, submitQuessApplicant } from '@/src/services/backendApi';
+import { getShadowStyle } from '@/src/utils/shadows';
 
 type FieldKey =
   | 'firstName'
@@ -37,23 +39,6 @@ type FieldKey =
 
 type FormErrors = Partial<Record<FieldKey, string>>;
 
-const FIELD_LABELS: Record<FieldKey, string> = {
-  firstName: 'First Name',
-  lastName: 'Last Name',
-  mobile: 'Mobile Number',
-  email: 'Email Address',
-  aadhaar: 'Aadhaar Number',
-  permanentAddressLine1: 'Permanent Address',
-  permanentCity: 'Permanent City',
-  permanentState: 'Permanent State',
-  permanentPincode: 'Permanent Pincode',
-  officeAddressLine1: 'Office Address',
-  officeCity: 'Office City',
-  officeState: 'Office State',
-  officePincode: 'Office Pincode',
-  consentGiven: 'Consent Checkbox',
-};
-
 const IMPORTANT_MISSING_LABELS = {
   firstName: 'First Name',
   lastName: 'Last Name',
@@ -66,10 +51,12 @@ const IMPORTANT_MISSING_LABELS = {
 
 export default function LoanApplicationScreen() {
   const router = useRouter();
+  const { showModal, showToast } = useFeedback();
   const [formData, setFormData] = useState<ApplicationData>(() => ({
     ...getApplicationData(),
   }));
   const [errors, setErrors] = useState<FormErrors>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isFormValid = useMemo(
     () =>
@@ -188,12 +175,12 @@ export default function LoanApplicationScreen() {
     setErrors(nextErrors);
 
     if (missingFields.size > 0) {
-      Alert.alert(
+      showModal(
         'Fill Empty Fields',
         `Please fill the required fields: ${Array.from(missingFields).join(', ')}.`
       );
     } else if (Object.keys(nextErrors).length > 0) {
-      Alert.alert(
+      showModal(
         'Check Highlighted Fields',
         'Please correct the highlighted fields and try again.'
       );
@@ -202,18 +189,43 @@ export default function LoanApplicationScreen() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!validateForm()) {
       return;
     }
 
-    updateApplicationData({
+    const nextApplicationData = {
       ...formData,
       agreementAccepted: false,
       selfieUri: null,
-    });
+    };
 
-    router.push('/kyc-selection');
+    try {
+      setIsSubmitting(true);
+
+      if (shouldUseBackend() && !nextApplicationData.backendApplicantId) {
+        showModal(
+          'Applicant not created',
+          'The backend needs a Quess applicant id. Set EXPO_PUBLIC_QUESS_APPLICANT_ID in .env and verify OTP again.'
+        );
+        return;
+      }
+
+      await submitQuessApplicant(nextApplicationData);
+      updateApplicationData(nextApplicationData);
+
+      showToast('Application details saved. Continue with KYC.', 'success');
+      router.push('/kyc-selection');
+    } catch (requestError) {
+      showModal(
+        'Application submit failed',
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to submit applicant details. Please try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const renderInput = (
@@ -388,9 +400,12 @@ export default function LoanApplicationScreen() {
             <TouchableOpacity
               style={[styles.submitButton, !isFormValid && styles.submitButtonDisabled]}
               onPress={handleSubmit}
+              disabled={!isFormValid || isSubmitting}
               activeOpacity={0.85}
             >
-              <Text style={styles.submitButtonText}>Submit Application</Text>
+              <Text style={styles.submitButtonText}>
+                {isSubmitting ? 'Submitting...' : 'Submit Application'}
+              </Text>
               <Ionicons name="arrow-forward" size={18} color={COLORS.textWhite} />
             </TouchableOpacity>
           </View>
@@ -478,11 +493,7 @@ const styles = StyleSheet.create({
     padding: 14,
     borderWidth: 1,
     borderColor: COLORS.gray200,
-    shadowColor: COLORS.shadow,
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.12,
-    shadowRadius: 18,
-    elevation: 6,
+    ...getShadowStyle({ opacity: 0.1, radius: 16, y: 8, blur: 18 }),
   },
   row: {
     flexDirection: 'row',
@@ -575,5 +586,3 @@ const styles = StyleSheet.create({
     color: COLORS.textWhite,
   },
 });
-
-

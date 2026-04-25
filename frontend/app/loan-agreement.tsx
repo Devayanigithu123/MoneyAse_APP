@@ -14,20 +14,37 @@ import {
   updateApplicationData,
   useApplicationStore,
 } from '@/src/store/applicationStore';
+import { applyEmi } from '@/src/services/backendApi';
+import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
 
 export default function LoanAgreementScreen() {
   const router = useRouter();
+  const { showModal } = useFeedback();
   const application = useApplicationStore();
   const [accepted, setAccepted] = useState(application.agreementAccepted);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const applicantName = getApplicantFullName();
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
     if (!accepted) {
       return;
     }
 
-    updateApplicationData({ agreementAccepted: true });
-    router.push('/application-status');
+    try {
+      setIsSubmitting(true);
+      await applyEmi(3);
+      updateApplicationData({ agreementAccepted: true });
+      router.push('/application-status');
+    } catch (requestError) {
+      showModal(
+        'EMI apply failed',
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to apply EMI. Please try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -101,7 +118,7 @@ export default function LoanAgreementScreen() {
         <TouchableOpacity
           style={styles.acceptRow}
           activeOpacity={0.85}
-          onPress={() => setAccepted((current) => !current)}
+          onPress={() => setAccepted((current: boolean) => !current)}
         >
           <View style={[styles.checkbox, accepted && styles.checkboxChecked]}>
             {accepted ? <Ionicons name="checkmark" size={14} color={COLORS.textWhite} /> : null}
@@ -114,10 +131,10 @@ export default function LoanAgreementScreen() {
         <TouchableOpacity
           style={[styles.button, !accepted && styles.buttonDisabled]}
           onPress={handleContinue}
-          disabled={!accepted}
+          disabled={!accepted || isSubmitting}
           activeOpacity={0.85}
         >
-          <Text style={styles.buttonText}>Accept Agreement</Text>
+          <Text style={styles.buttonText}>{isSubmitting ? 'Submitting...' : 'Accept Agreement'}</Text>
           <Ionicons name="arrow-forward" size={20} color={COLORS.textWhite} />
         </TouchableOpacity>
       </View>
@@ -287,5 +304,3 @@ const styles = StyleSheet.create({
     fontSize: 17,
   },
 });
-
-

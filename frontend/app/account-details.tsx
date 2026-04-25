@@ -1,227 +1,198 @@
 import React from 'react';
 import {
-  Alert,
-  ScrollView,
+  ActivityIndicator,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-} from 'react-native';
+}
+ from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '@/src/constants/colors';
-import { MOCK_USER } from '@/src/constants/mockData';
+import { AppCard } from '@/src/components/common/AppCard';
+import { AppHeader } from '@/src/components/common/AppHeader';
+import { AppScreen } from '@/src/components/layout/AppScreen';
+import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
+import { useUserProfile } from '@/src/hooks/useAppData';
+import { formatInitials } from '@/src/utils/formatters';
 
 export default function AccountDetailsScreen() {
   const router = useRouter();
+  const { showModal } = useFeedback();
+  const { data, isLoading } = useUserProfile();
+
+  if (isLoading || !data) {
+    return (
+      <AppScreen contentStyle={styles.loadingState}>
+        <ActivityIndicator size="large" color={COLORS.primary} />
+        <Text style={styles.loadingText}>Loading account details...</Text>
+      </AppScreen>
+    );
+  }
 
   const details = [
-    { label: 'Full Name', value: MOCK_USER.name, icon: 'person-outline' },
-    { label: 'Mobile Number', value: MOCK_USER.phone, icon: 'call-outline' },
-    { label: 'Email Address', value: MOCK_USER.email, icon: 'mail-outline' },
-    { label: 'PAN Number', value: MOCK_USER.pan, icon: 'card-outline' },
-    { label: 'Aadhaar Number', value: MOCK_USER.aadhaar, icon: 'shield-checkmark-outline' },
-    { label: 'Address', value: MOCK_USER.address, icon: 'location-outline' },
+    { label: 'Full Name', value: data.name, icon: 'person-outline' },
+    { label: 'Mobile Number', value: data.phone, icon: 'call-outline' },
+    { label: 'Email Address', value: data.email, icon: 'mail-outline' },
+    { label: 'PAN Number', value: data.pan, icon: 'card-outline' },
+    { label: 'Aadhaar Number', value: data.aadhaar, icon: 'shield-checkmark-outline' },
+    { label: 'Address', value: data.address, icon: 'location-outline' },
   ];
 
   const accountActions = [
     {
       label: 'Settings',
       icon: 'settings-outline',
-      onPress: () => Alert.alert('Settings', 'Settings screen can be added here.'),
+      title: 'Settings',
+      message: 'A dedicated settings screen can be added next with profile, privacy, and notification preferences.',
     },
     {
       label: 'Contact Us',
       icon: 'call-outline',
-      onPress: () =>
-        Alert.alert('Contact Us', 'Support: +91 9980803322\nEmail: support@moneyase.com'),
+      title: 'Contact Us',
+      message: 'Support: +91 9980803322\nEmail: support@moneyase.com',
     },
     {
       label: 'Rate on Google Play',
       icon: 'star-outline',
-      onPress: () =>
-        Alert.alert('Rate Us', 'Redirect to Google Play Store rating page can be added here.'),
+      title: 'Rate Us',
+      message: 'Store redirection can be connected here when the release workflow is ready.',
     },
     {
       label: 'About Us',
       icon: 'information-circle-outline',
-      onPress: () =>
-        Alert.alert(
-          'About Us',
-          'MoneyAse helps users with transparent loan journeys, quick disbursals, and simple repayment experiences.'
-        ),
+      title: 'About Money Ease',
+      message: 'Money Ease is focused on transparent loan journeys, verified KYC, and simpler repayment flows.',
     },
   ];
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Account Details</Text>
-        <View style={styles.headerSpacer} />
+    <AppScreen scroll contentStyle={styles.container}>
+      <AppHeader title="Account Details" />
+
+      <View style={styles.profileCard}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{formatInitials(data.name)}</Text>
+        </View>
+        <Text style={styles.profileName}>{data.name}</Text>
+        <Text style={styles.profileSubtext}>Verified account information</Text>
       </View>
 
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-        <View style={styles.content}>
-          <View style={styles.profileCard}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>
-                {MOCK_USER.name
-                  .split(' ')
-                  .map((part) => part[0])
-                  .join('')}
-              </Text>
+      <AppCard style={styles.detailsCard}>
+        {details.map((item, index) => (
+          <View key={item.label}>
+            <View style={styles.detailRow}>
+              <View style={styles.detailIcon}>
+                <Ionicons
+                  name={item.icon as keyof typeof Ionicons.glyphMap}
+                  size={18}
+                  color={COLORS.primary}
+                />
+              </View>
+              <View style={styles.detailContent}>
+                <Text style={styles.detailLabel}>{item.label}</Text>
+                <Text style={styles.detailValue}>{item.value}</Text>
+              </View>
             </View>
-            <Text style={styles.profileName}>{MOCK_USER.name}</Text>
-            <Text style={styles.profileSubtext}>Verified account information</Text>
+            {index !== details.length - 1 ? <View style={styles.divider} /> : null}
           </View>
+        ))}
+      </AppCard>
 
-          <View style={styles.detailsCard}>
-            {details.map((item, index) => (
-              <View key={item.label}>
-                <View style={styles.detailRow}>
-                  <View style={styles.detailIcon}>
-                    <Ionicons
-                      name={item.icon as keyof typeof Ionicons.glyphMap}
-                      size={18}
-                      color={COLORS.primary}
-                    />
-                  </View>
-                  <View style={styles.detailContent}>
-                    <Text style={styles.detailLabel}>{item.label}</Text>
-                    <Text style={styles.detailValue}>{item.value}</Text>
-                  </View>
-                </View>
-                {index !== details.length - 1 ? <View style={styles.divider} /> : null}
-              </View>
-            ))}
-          </View>
-
-          <View style={styles.actionsCard}>
-            {accountActions.map((action, index) => (
-              <View key={action.label}>
-                <TouchableOpacity
-                  style={styles.actionRow}
-                  onPress={action.onPress}
-                  activeOpacity={0.85}
-                >
-                  <View style={styles.actionLeft}>
-                    <View style={styles.detailIcon}>
-                      <Ionicons
-                        name={action.icon as keyof typeof Ionicons.glyphMap}
-                        size={18}
-                        color={COLORS.primary}
-                      />
-                    </View>
-                    <Text style={styles.actionLabel}>{action.label}</Text>
-                  </View>
+      <AppCard>
+        {accountActions.map((action, index) => (
+          <View key={action.label}>
+            <TouchableOpacity
+              style={styles.actionRow}
+              activeOpacity={0.88}
+              onPress={() => showModal(action.title, action.message)}
+            >
+              <View style={styles.actionLeft}>
+                <View style={styles.detailIcon}>
                   <Ionicons
-                    name="chevron-forward"
+                    name={action.icon as keyof typeof Ionicons.glyphMap}
                     size={18}
-                    color={COLORS.textSecondary}
+                    color={COLORS.primary}
                   />
-                </TouchableOpacity>
-                {index !== accountActions.length - 1 ? <View style={styles.divider} /> : null}
+                </View>
+                <Text style={styles.actionLabel}>{action.label}</Text>
               </View>
-            ))}
+              <Ionicons name="chevron-forward" size={18} color={COLORS.textSecondary} />
+            </TouchableOpacity>
+            {index !== accountActions.length - 1 ? <View style={styles.divider} /> : null}
           </View>
-        </View>
-      </ScrollView>
-    </View>
+        ))}
+      </AppCard>
+
+      <TouchableOpacity style={styles.backLink} onPress={() => router.push('/dashboard')}>
+        <Ionicons name="arrow-back" size={16} color={COLORS.primary} />
+        <Text style={styles.backLinkText}>Back to dashboard</Text>
+      </TouchableOpacity>
+    </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    padding: 20,
     backgroundColor: COLORS.background,
+    gap: 16,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 56,
-    paddingBottom: 18,
-  },
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: COLORS.backgroundGray,
+  loadingState: {
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 10,
+    backgroundColor: COLORS.background,
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  headerSpacer: {
-    width: 42,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  content: {
-    paddingHorizontal: 24,
-    paddingBottom: 28,
+  loadingText: {
+    color: COLORS.textSecondary,
   },
   profileCard: {
     alignItems: 'center',
     backgroundColor: COLORS.backgroundGray,
-    borderRadius: 22,
+    borderRadius: 24,
     paddingVertical: 24,
     paddingHorizontal: 20,
     borderWidth: 1,
     borderColor: COLORS.gray200,
-    marginBottom: 18,
   },
   avatar: {
-    width: 78,
-    height: 78,
-    borderRadius: 39,
+    width: 80,
+    height: 80,
+    borderRadius: 28,
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
   },
   avatarText: {
-    fontSize: 26,
-    fontWeight: '700',
     color: COLORS.textWhite,
+    fontSize: 26,
+    fontWeight: '800',
   },
   profileName: {
-    fontSize: 22,
-    fontWeight: '700',
     color: COLORS.textPrimary,
+    fontSize: 24,
+    fontWeight: '800',
     marginBottom: 6,
   },
   profileSubtext: {
-    fontSize: 14,
     color: COLORS.textSecondary,
   },
   detailsCard: {
-    backgroundColor: COLORS.backgroundGray,
-    borderRadius: 20,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: COLORS.gray200,
-    marginBottom: 18,
+    gap: 4,
   },
   detailRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
     gap: 12,
     paddingVertical: 10,
   },
   detailIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: COLORS.accentLight,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: COLORS.infoLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -229,32 +200,24 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   detailLabel: {
-    fontSize: 12,
     color: COLORS.textSecondary,
+    fontSize: 12,
     marginBottom: 4,
   },
   detailValue: {
+    color: COLORS.textPrimary,
     fontSize: 15,
     lineHeight: 22,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
+    fontWeight: '700',
   },
   divider: {
     height: 1,
     backgroundColor: COLORS.gray200,
   },
-  actionsCard: {
-    backgroundColor: COLORS.backgroundGray,
-    borderRadius: 20,
-    paddingHorizontal: 18,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: COLORS.gray200,
-  },
   actionRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'center',
     paddingVertical: 14,
   },
   actionLeft: {
@@ -264,8 +227,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   actionLabel: {
-    fontSize: 15,
-    fontWeight: '600',
     color: COLORS.textPrimary,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  backLink: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 6,
+  },
+  backLinkText: {
+    color: COLORS.primary,
+    fontWeight: '700',
   },
 });

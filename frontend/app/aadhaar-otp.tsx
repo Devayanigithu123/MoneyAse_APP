@@ -11,6 +11,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '@/src/constants/colors';
+import { getShadowStyle } from '@/src/utils/shadows';
 
 export default function AadhaarOTPScreen() {
   const router = useRouter();
@@ -273,16 +274,10 @@ const styles = StyleSheet.create({
     paddingVertical: 18,
     borderRadius: 12,
     alignItems: 'center',
-    shadowColor: '#10B981',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
+    ...getShadowStyle({ color: '#10B981', opacity: 0.18, radius: 10, y: 5, blur: 12 }),
   },
   verifyButtonDisabled: {
     backgroundColor: COLORS.gray300,
-    shadowOpacity: 0,
-    elevation: 0,
   },
   verifyButtonText: {
     fontSize: 18,
@@ -293,5 +288,3 @@ const styles = StyleSheet.create({
     color: COLORS.textLight,
   },
 });
-
-
