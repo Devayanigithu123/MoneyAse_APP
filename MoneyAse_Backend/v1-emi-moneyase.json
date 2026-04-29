@@ -1,0 +1,1061 @@
+{
+  "info": {
+    "_postman_id": "f0a67762-2cec-4cdc-abf4-ea331f95c3b8",
+    "name": "MoneyAse",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "23026464",
+    "_collection_link": "https://go.postman.co/collection/23026464-f0a67762-2cec-4cdc-abf4-ea331f95c3b8?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Create Payment Links",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const secret = \"super_secure_key_123_good_boy\";",
+              "",
+              "const timestamp = Math.floor(Date.now() / 1000).toString();",
+              "",
+              "const body = pm.request.body.raw;",
+              "",
+              "const signature = CryptoJS.HmacSHA256(",
+              "    timestamp + body,",
+              "    secret",
+              ").toString(CryptoJS.enc.Hex);",
+              "",
+              "pm.environment.set(\"timestamp\", timestamp);",
+              "pm.environment.set(\"signature\", signature);"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "apikey",
+          "apikey": [
+            {
+              "key": "value",
+              "value": "sdfsdf3234324sfsdfsdfds2342332",
+              "type": "string"
+            },
+            {
+              "key": "key",
+              "value": "x-api-key",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "x-signature",
+            "value": "{{timestamp}}",
+            "type": "text"
+          },
+          {
+            "key": "x-timestamp",
+            "value": "{{signature}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"loanId\": \"test\",\n  \"applicantCode\": \"abc\",\n  \"userId\": 0oo\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/quess/create-payment-link",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "quess",
+            "create-payment-link"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Create Quess Applicant",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const secret = \"super_secure_key_123_good_boy\";",
+              "",
+              "const timestamp = Math.floor(Date.now() / 1000).toString();",
+              "",
+              "const body = pm.request.body.raw;",
+              "",
+              "const signature = CryptoJS.HmacSHA256(",
+              "    timestamp + body,",
+              "    secret",
+              ").toString(CryptoJS.enc.Hex);",
+              "",
+              "pm.environment.set(\"timestamp\", timestamp);",
+              "pm.environment.set(\"signature\", signature);"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const jsonData = pm.response.json();",
+              "console.log(jsonData)",
+              "if (jsonData.token) {",
+              "    pm.environment.set(\"token\", jsonData.token);",
+              "}"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhcHBsaWNhbnRJZCI6Mjk2Mywicm9sZSI6IlFVRVNTX0NVU1RPTUVSIiwiY29udGFjdE5vIjoiOTYxMTE3NzQ0NCIsInVzZXJJZCI6MTMyNywiaWF0IjoxNzc2NzA3MjU0LCJleHAiOjE3NzY3MTA4NTR9.fWweCzursh3lpBVQMLE3u9ARObB2fI7NL-3AdTarJc0",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "x-signature",
+            "value": "{{timestamp}}",
+            "type": "text"
+          },
+          {
+            "key": "x-timestamp",
+            "value": "{{signature}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n//   \"applicantId\": \"2003799986$aWt5YQ==\",\n//   \"contactNo\": \"9866698088\"\n  \"applicantId\": \"demo1114$Y2xpZW50\",\n  \"contactNo\": \"9611177444\"\n// \"applicantId\": \"2003281135$aW5lZGdlbnh0\",\n//   \"contactNo\": \"9835272212\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/quess-emi/create-applicant",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "quess-emi",
+            "create-applicant"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Submit Quess Applicant",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const secret = \"super_secure_key_123_good_boy\";",
+              "",
+              "const timestamp = Math.floor(Date.now() / 1000).toString();",
+              "",
+              "const body = pm.request.body.raw;",
+              "",
+              "const signature = CryptoJS.HmacSHA256(",
+              "    timestamp + body,",
+              "    secret",
+              ").toString(CryptoJS.enc.Hex);",
+              "",
+              "pm.environment.set(\"timestamp\", timestamp);",
+              "pm.environment.set(\"signature\", signature);"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "x-signature",
+            "value": "{{timestamp}}",
+            "type": "text"
+          },
+          {
+            "key": "x-timestamp",
+            "value": "{{signature}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": 2963,\n  \"formData\": {\n    \"officeAddress1\": \"Tower B, Tech Park\",\n    \"officeCity\": \"Bangalore\",\n    \"officeState\": \"Karnataka\",\n    \"officePinCode\": \"560001\",\n    \"permanentAddress1\": \"42, MG Road\",\n    \"permanentCity\": \"Bangalore\",\n    \"permanentState\": \"Karnataka\",\n    \"permanentPinCode\": \"560002\",\n    \"aadhaarNumber\": \"123456789012\",\n    \"ipAddress\": \"192.168.1.1\",\n    \"emailId\": \"john.doe@example.com\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/quess-emi/submit-applicant",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "quess-emi",
+            "submit-applicant"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "EMI Calculate",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const secret = \"super_secure_key_123_good_boy\";",
+              "",
+              "const timestamp = Math.floor(Date.now() / 1000).toString();",
+              "",
+              "const body = pm.request.body.raw;",
+              "",
+              "const signature = CryptoJS.HmacSHA256(",
+              "    timestamp + body,",
+              "    secret",
+              ").toString(CryptoJS.enc.Hex);",
+              "",
+              "pm.environment.set(\"timestamp\", timestamp);",
+              "pm.environment.set(\"signature\", signature);"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhcHBsaWNhbnRJZCI6Mjk2MywiYXBwbGljYW50Q29kZSI6ImRlbW8xMTE0JFkyeHBaVzUwIiwicm9sZSI6IlFVRVNTX0NVU1RPTUVSIiwiY29udGFjdE5vIjoiOTYxMTE3NzQ0NCIsInVzZXJJZCI6MTMyNywiaWF0IjoxNzc2Nzk2Mzg3LCJleHAiOjE3NzY3OTcyODd9.Iy8PDBAS9EbGFRUMB_I987-MmnPSuZXKgRkA9NJ-BmM",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "x-signature",
+            "value": "{{timestamp}}",
+            "type": "text"
+          },
+          {
+            "key": "x-timestamp",
+            "value": "{{signature}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n   \"totalEmi\": 2,\n  \"loanAmount\": 3000\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/quess-emi/calculate",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "quess-emi",
+            "calculate"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "EMI Apply",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const secret = \"super_secure_key_123_good_boy\";",
+              "",
+              "const timestamp = Math.floor(Date.now() / 1000).toString();",
+              "",
+              "const body = pm.request.body.raw;",
+              "",
+              "const signature = CryptoJS.HmacSHA256(",
+              "    timestamp + body,",
+              "    secret",
+              ").toString(CryptoJS.enc.Hex);",
+              "",
+              "pm.environment.set(\"timestamp\", timestamp);",
+              "pm.environment.set(\"signature\", signature);"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "x-signature",
+            "value": "{{timestamp}}",
+            "type": "text"
+          },
+          {
+            "key": "x-timestamp",
+            "value": "{{signature}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n   \"totalEmi\": 3\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/quess-emi/apply",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "quess-emi",
+            "apply"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Send OTP",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const secret = \"super_secure_key_123_good_boy\";",
+              "",
+              "const timestamp = Math.floor(Date.now() / 1000).toString();",
+              "",
+              "const body = pm.request.body.raw;",
+              "",
+              "const signature = CryptoJS.HmacSHA256(",
+              "    timestamp + body,",
+              "    secret",
+              ").toString(CryptoJS.enc.Hex);",
+              "",
+              "pm.environment.set(\"timestamp\", timestamp);",
+              "pm.environment.set(\"signature\", signature);"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "apikey",
+          "apikey": [
+            {
+              "key": "value",
+              "value": "sdfsdf3234324sfsdfsdfds2342332",
+              "type": "string"
+            },
+            {
+              "key": "key",
+              "value": "x-api-key",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "x-signature",
+            "value": "{{timestamp}}",
+            "type": "text"
+          },
+          {
+            "key": "x-timestamp",
+            "value": "{{signature}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{ \n    \"mobile\":\"9975954599\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/auth/send-otp",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "send-otp"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Verify OTP",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const secret = \"super_secure_key_123_good_boy\";",
+              "",
+              "const timestamp = Math.floor(Date.now() / 1000).toString();",
+              "",
+              "const body = pm.request.body.raw;",
+              "",
+              "const signature = CryptoJS.HmacSHA256(",
+              "    timestamp + body,",
+              "    secret",
+              ").toString(CryptoJS.enc.Hex);",
+              "",
+              "pm.environment.set(\"timestamp\", timestamp);",
+              "pm.environment.set(\"signature\", signature);"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "apikey",
+          "apikey": [
+            {
+              "key": "value",
+              "value": "sdfsdf3234324sfsdfsdfds2342332",
+              "type": "string"
+            },
+            {
+              "key": "key",
+              "value": "x-api-key",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "x-signature",
+            "value": "{{timestamp}}",
+            "type": "text"
+          },
+          {
+            "key": "x-timestamp",
+            "value": "{{signature}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"mobile\":\"9975954599\",\n    \"otp\":12121\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/auth/verify-otp",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "verify-otp"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "PAN Verification",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const secret = \"super_secure_key_123_good_boy\";",
+              "",
+              "const timestamp = Math.floor(Date.now() / 1000).toString();",
+              "",
+              "const body = pm.request.body.raw;",
+              "",
+              "const signature = CryptoJS.HmacSHA256(",
+              "    timestamp + body,",
+              "    secret",
+              ").toString(CryptoJS.enc.Hex);",
+              "",
+              "pm.environment.set(\"timestamp\", timestamp);",
+              "pm.environment.set(\"signature\", signature);"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "x-signature",
+            "value": "{{timestamp}}",
+            "type": "text"
+          },
+          {
+            "key": "x-timestamp",
+            "value": "{{signature}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/quess-emi/verify-pan",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "quess-emi",
+            "verify-pan"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Get Application Status",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const secret = \"super_secure_key_123_good_boy\";",
+              "",
+              "const timestamp = Math.floor(Date.now() / 1000).toString();",
+              "",
+              "const body = pm.request.body.raw;",
+              "",
+              "const signature = CryptoJS.HmacSHA256(",
+              "    timestamp + body,",
+              "    secret",
+              ").toString(CryptoJS.enc.Hex);",
+              "",
+              "pm.environment.set(\"timestamp\", timestamp);",
+              "pm.environment.set(\"signature\", signature);"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableBodyPruning": true
+      },
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-signature",
+            "value": "{{timestamp}}",
+            "type": "text"
+          },
+          {
+            "key": "x-timestamp",
+            "value": "{{signature}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/quess-emi/get-applicant-status",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "quess-emi",
+            "get-applicant-status"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Get Loan Details",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const secret = \"super_secure_key_123_good_boy\";",
+              "",
+              "const timestamp = Math.floor(Date.now() / 1000).toString();",
+              "",
+              "const body = pm.request.body.raw;",
+              "",
+              "const signature = CryptoJS.HmacSHA256(",
+              "    timestamp + body,",
+              "    secret",
+              ").toString(CryptoJS.enc.Hex);",
+              "",
+              "pm.environment.set(\"timestamp\", timestamp);",
+              "pm.environment.set(\"signature\", signature);"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableBodyPruning": true
+      },
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-signature",
+            "value": "{{timestamp}}",
+            "type": "text"
+          },
+          {
+            "key": "x-timestamp",
+            "value": "{{signature}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/quess-emi/get-applicant-status",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "quess-emi",
+            "get-applicant-status"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Face Match",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const secret = \"super_secure_key_123_good_boy\";",
+              "",
+              "const timestamp = Math.floor(Date.now() / 1000).toString();",
+              "",
+              "const body = pm.request.body.raw;",
+              "",
+              "const signature = CryptoJS.HmacSHA256(",
+              "    timestamp + body,",
+              "    secret",
+              ").toString(CryptoJS.enc.Hex);",
+              "",
+              "pm.environment.set(\"timestamp\", timestamp);",
+              "pm.environment.set(\"signature\", signature);"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableBodyPruning": true
+      },
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-signature",
+            "value": "{{timestamp}}",
+            "type": "text"
+          },
+          {
+            "key": "x-timestamp",
+            "value": "{{signature}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"file\": [255, 216, 255, 224, 0, 16, 74, 70, 73, 70]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/quess-emi/face-match",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "quess-emi",
+            "face-match"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Check Liveness",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const secret = \"super_secure_key_123_good_boy\";",
+              "",
+              "const timestamp = Math.floor(Date.now() / 1000).toString();",
+              "",
+              "const body = pm.request.body.raw;",
+              "",
+              "const signature = CryptoJS.HmacSHA256(",
+              "    timestamp + body,",
+              "    secret",
+              ").toString(CryptoJS.enc.Hex);",
+              "",
+              "pm.environment.set(\"timestamp\", timestamp);",
+              "pm.environment.set(\"signature\", signature);"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableBodyPruning": true
+      },
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-signature",
+            "value": "{{timestamp}}",
+            "type": "text"
+          },
+          {
+            "key": "x-timestamp",
+            "value": "{{signature}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "\n{\n  \"file\": [255, 216, 255, 224, 0, 16, 74, 70, 73, 70]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/quess-emi/check-liveness",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "quess-emi",
+            "check-liveness"
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}
