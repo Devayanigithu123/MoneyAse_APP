@@ -17,6 +17,8 @@ import { AppScreen } from '@/src/components/layout/AppScreen';
 import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
 import { useDashboardData } from '@/src/hooks/useAppData';
 import { resetApplicationData } from '@/src/store/applicationStore';
+import * as mockApi from '@/src/services/mockApi';
+import type { DashboardPayload } from '@/src/types/domain';
 import { formatInitials } from '@/src/utils/formatters';
 
 const dashboardLogo = require('../assets/images/logoDashboard.png');
@@ -24,29 +26,44 @@ const dashboardLogo = require('../assets/images/logoDashboard.png');
 export default function DashboardScreen() {
   const router = useRouter();
   const { showToast } = useFeedback();
-  const { data, isLoading } = useDashboardData();
+  const { data, isLoading, isError, refetch } = useDashboardData();
+  const [fallbackData, setFallbackData] = React.useState<DashboardPayload | null>(null);
+  const dashboardData = data ?? fallbackData;
+
+  React.useEffect(() => {
+    if (!isError || fallbackData) {
+      return;
+    }
+
+    mockApi.fetchDashboardData().then(setFallbackData).catch(() => undefined);
+  }, [fallbackData, isError]);
 
   const currentLoan = useMemo(
-    () => data?.loans.find((loan) => loan.status === 'active') ?? null,
-    [data]
+    () => dashboardData?.loans.find((loan) => loan.status === 'active') ?? null,
+    [dashboardData]
   );
 
-  if (isLoading || !data) {
+  if (isLoading || !dashboardData) {
     return (
       <AppScreen contentStyle={styles.loadingState}>
         <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Loading dashboard experience...</Text>
+        <Text style={styles.loadingText}>
+          {isError ? 'Preparing demo dashboard...' : 'Loading dashboard experience...'}
+        </Text>
+        {isError ? (
+          <AppButton label="Retry" icon="refresh-outline" onPress={() => refetch()} />
+        ) : null}
       </AppScreen>
     );
   }
 
-  const unreadNotifications = data ? 2 : 0;
+  const unreadNotifications = dashboardData ? 2 : 0;
 
   return (
     <AppScreen scroll contentStyle={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.profileButton} onPress={() => router.push('/account-details')}>
-          <Text style={styles.profileInitials}>{formatInitials(data.user.name)}</Text>
+          <Text style={styles.profileInitials}>{formatInitials(dashboardData.user.name)}</Text>
         </TouchableOpacity>
 
         <View style={styles.headerCenter}>
@@ -61,20 +78,20 @@ export default function DashboardScreen() {
 
       <AppCard style={styles.scoreCard}>
         <View style={styles.scoreBadge}>
-          <Text style={styles.scoreValue}>{data.creditScore.score}</Text>
-          <Text style={styles.scoreMax}>/{data.creditScore.maxScore}</Text>
+          <Text style={styles.scoreValue}>{dashboardData.creditScore.score}</Text>
+          <Text style={styles.scoreMax}>/{dashboardData.creditScore.maxScore}</Text>
         </View>
         <View style={styles.scoreCopy}>
           <Text style={styles.sectionOverline}>Credit snapshot</Text>
-          <Text style={styles.scoreTitle}>{data.creditScore.rating}</Text>
-          <Text style={styles.scoreDescription}>{data.creditScore.description}</Text>
+          <Text style={styles.scoreTitle}>{dashboardData.creditScore.rating}</Text>
+          <Text style={styles.scoreDescription}>{dashboardData.creditScore.description}</Text>
         </View>
       </AppCard>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Featured offers</Text>
         <BannerCarousel
-          banners={data.banners}
+          banners={dashboardData.banners}
           onPress={(banner) => {
             if (banner.title === 'Trusted Alerts') {
               router.push('/notifications');
@@ -169,7 +186,7 @@ export default function DashboardScreen() {
         </View>
 
         <View style={styles.productGrid}>
-          {data.products.map((product) => (
+          {dashboardData.products.map((product) => (
             <TouchableOpacity
               key={product.id}
               style={styles.productCard}

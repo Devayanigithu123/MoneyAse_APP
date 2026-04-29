@@ -139,22 +139,26 @@ function delay<T>(value: T, ms = 220) {
   });
 }
 
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 export async function fetchDashboardData() {
   dashboardPayload.user = profile;
   dashboardPayload.loans = loans;
-  return delay(structuredClone(dashboardPayload));
+  return delay(clone(dashboardPayload));
 }
 
 export async function fetchLoanHistory() {
-  return delay(structuredClone(loans));
+  return delay(clone(loans));
 }
 
 export async function fetchNotifications() {
-  return delay(structuredClone(notifications));
+  return delay(clone(notifications));
 }
 
 export async function fetchUserProfile() {
-  return delay(structuredClone(profile));
+  return delay(clone(profile));
 }
 
 export async function submitRepayment(input: {

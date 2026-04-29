@@ -14,13 +14,6 @@ import { AppButton } from '@/src/components/common/AppButton';
 import { AppScreen } from '@/src/components/layout/AppScreen';
 import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
 import { getApplicationData, updateApplicationData } from '@/src/store/applicationStore';
-import {
-  createQuessApplicant,
-  getBackendApplicantId,
-  getBackendToken,
-  shouldUseBackend,
-  verifyOtp,
-} from '@/src/services/backendApi';
 import { validateOtp } from '@/src/utils/validation';
 
 const journeyLogo = require('../assets/images/logoDashboard.png');
@@ -69,15 +62,10 @@ export default function OTPScreen() {
 
     try {
       setIsSubmitting(true);
-      const verifyPayload = await verifyOtp({ mobile: application.mobile, otp: otpValue });
-      const applicantPayload = await createQuessApplicant(application.mobile);
 
       updateApplicationData({
         phoneVerified: true,
         otpLastSentAt: new Date().toISOString(),
-        backendToken: getBackendToken(applicantPayload) ?? getBackendToken(verifyPayload),
-        backendApplicantId:
-          getBackendApplicantId(applicantPayload) ?? getBackendApplicantId(verifyPayload),
       });
       showToast('Mobile number verified successfully.', 'success');
       router.replace('/dashboard');
@@ -101,7 +89,7 @@ export default function OTPScreen() {
     setTimer(30);
     setOtp(['', '', '', '', '', '']);
     updateApplicationData({ otpLastSentAt: new Date().toISOString() });
-    showToast('A fresh OTP has been sent.', 'info');
+    showToast('Demo OTP refreshed.', 'info');
     inputRefs.current[0]?.focus();
   };
 
@@ -158,9 +146,7 @@ export default function OTPScreen() {
       <View style={styles.infoCard}>
         <Ionicons name="shield-checkmark-outline" size={18} color={COLORS.success} />
         <Text style={styles.infoText}>
-          {shouldUseBackend()
-            ? 'Mobile verification keeps your account access secure and easy to resume.'
-            : 'Demo mode: enter any 6-digit OTP to continue. Real SMS needs a backend URL.'}
+          Demo mode: enter any 6-digit OTP to continue.
         </Text>
       </View>
 

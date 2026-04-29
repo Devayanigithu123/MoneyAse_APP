@@ -1,6 +1,8 @@
 import * as mockApi from '@/src/services/mockApi';
+import * as integratedApi from '@/src/services/integratedApi';
+import { isRemoteApiConfigured } from '@/src/services/apiConfig';
 
-const activeApi = mockApi;
+const activeApi = isRemoteApiConfigured() ? integratedApi : mockApi;
 
 export const fetchDashboardData = activeApi.fetchDashboardData;
 export const fetchLoanHistory = activeApi.fetchLoanHistory;

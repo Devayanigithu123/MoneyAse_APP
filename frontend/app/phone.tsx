@@ -14,7 +14,6 @@ import { AppButton } from '@/src/components/common/AppButton';
 import { AppScreen } from '@/src/components/layout/AppScreen';
 import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
 import { updateApplicationData } from '@/src/store/applicationStore';
-import { sendOtp, shouldUseBackend } from '@/src/services/backendApi';
 import { digitsOnly, validatePhone } from '@/src/utils/validation';
 
 const journeyLogo = require('../assets/images/logoDashboard.png');
@@ -23,11 +22,10 @@ export default function PhoneScreen() {
   const router = useRouter();
   const { showModal, showToast } = useFeedback();
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isValid = useMemo(() => /^\d{10}$/.test(phoneNumber), [phoneNumber]);
 
-  const handleContinue = async () => {
+  const handleContinue = () => {
     const error = validatePhone(phoneNumber);
 
     if (error) {
@@ -35,26 +33,15 @@ export default function PhoneScreen() {
       return;
     }
 
-    try {
-      setIsSubmitting(true);
-      await sendOtp(phoneNumber);
-
-      updateApplicationData({
-        mobile: phoneNumber,
-        otpLastSentAt: new Date().toISOString(),
-      });
-      showToast('OTP sent to your mobile number.', 'success');
-      router.push('/otp');
-    } catch (requestError) {
-      showModal(
-        'OTP request failed',
-        requestError instanceof Error
-          ? requestError.message
-          : 'Unable to send OTP. Please check the backend URL and try again.'
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
+    updateApplicationData({
+      mobile: phoneNumber,
+      phoneVerified: false,
+      backendToken: null,
+      backendApplicantId: null,
+      otpLastSentAt: new Date().toISOString(),
+    });
+    showToast('Demo OTP ready. Enter any 6-digit code to continue.', 'success');
+    router.push('/otp');
   };
 
   return (
@@ -115,14 +102,12 @@ export default function PhoneScreen() {
           icon="arrow-forward"
           onPress={handleContinue}
           disabled={!isValid}
-          loading={isSubmitting}
+          loading={false}
         />
 
-        {!shouldUseBackend() ? (
-          <Text style={styles.demoModeText}>
-            Demo mode: add EXPO_PUBLIC_API_BASE_URL in .env to call the backend.
-          </Text>
-        ) : null}
+        <Text style={styles.demoModeText}>
+          Demo OTP is enabled until the Quess API base URL is added.
+        </Text>
 
         <Text style={styles.termsText}>
           By continuing, you agree to our <Text style={styles.termsLink}>Terms &amp; Conditions</Text> and <Text style={styles.termsLink}>Privacy Policy</Text>.

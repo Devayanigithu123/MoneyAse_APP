@@ -7,6 +7,7 @@ export type ApplicationData = {
   lastName: string;
   mobile: string;
   email: string;
+  panNumber: string;
   aadhaar: string;
   permanentAddressLine1: string;
   permanentCity: string;
@@ -37,6 +38,7 @@ export const DEFAULT_APPLICATION_DATA: ApplicationData = {
   lastName: '',
   mobile: '',
   email: '',
+  panNumber: '',
   aadhaar: '',
   permanentAddressLine1: '',
   permanentCity: '',

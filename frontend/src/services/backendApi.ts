@@ -1,6 +1,7 @@
 import type { ApplicationData } from '@/src/store/applicationStore';
 import { apiRequest, setRuntimeBearerToken } from '@/src/services/apiClient';
 import { apiEndpoints, isRemoteApiConfigured, quessApplicantId } from '@/src/services/apiConfig';
+import { getApplicationData } from '@/src/store/applicationStore';
 
 type BackendObject = Record<string, unknown>;
 type BackendPayload = BackendObject | null;
@@ -45,6 +46,14 @@ export function shouldUseBackend() {
   return isRemoteApiConfigured();
 }
 
+function ensureRuntimeBearerToken() {
+  const application = getApplicationData();
+
+  if (application.backendToken) {
+    setRuntimeBearerToken(application.backendToken);
+  }
+}
+
 export async function sendOtp(mobile: string) {
   if (!shouldUseBackend()) {
     return null;
@@ -60,6 +69,8 @@ export async function verifyOtp(input: { mobile: string; otp: string }) {
   if (!shouldUseBackend()) {
     return null;
   }
+
+  ensureRuntimeBearerToken();
 
   const payload = await apiRequest<BackendPayload>(apiEndpoints.verifyOtp, {
     method: 'POST',
@@ -82,6 +93,8 @@ export async function createQuessApplicant(mobile: string) {
     return null;
   }
 
+  ensureRuntimeBearerToken();
+
   const payload = await apiRequest<BackendPayload>(apiEndpoints.createApplicant, {
     method: 'POST',
     body: {
@@ -102,6 +115,8 @@ export async function submitQuessApplicant(application: ApplicationData) {
   if (!shouldUseBackend() || !application.backendApplicantId) {
     return null;
   }
+
+  ensureRuntimeBearerToken();
 
   return apiRequest<BackendPayload>(apiEndpoints.submitApplicant, {
     method: 'POST',
@@ -129,6 +144,8 @@ export async function verifyPan(input: { panNumber: string; name: string }) {
     return null;
   }
 
+  ensureRuntimeBearerToken();
+
   return apiRequest<BackendPayload>(apiEndpoints.verifyPan, {
     method: 'POST',
     body: input,
@@ -140,8 +157,47 @@ export async function applyEmi(totalEmi = 3) {
     return null;
   }
 
+  ensureRuntimeBearerToken();
+
   return apiRequest<BackendPayload>(apiEndpoints.emiApply, {
     method: 'POST',
     body: { totalEmi },
+  });
+}
+
+export async function fetchApplicantStatus() {
+  if (!shouldUseBackend()) {
+    return null;
+  }
+
+  ensureRuntimeBearerToken();
+
+  return apiRequest<BackendPayload>(apiEndpoints.getApplicantStatus, {
+    method: 'GET',
+  });
+}
+
+export async function createPaymentLink(input: {
+  loanId: string;
+  mode: 'partial' | 'full';
+  amount: string;
+}) {
+  if (!shouldUseBackend()) {
+    return null;
+  }
+
+  ensureRuntimeBearerToken();
+
+  const application = getApplicationData();
+
+  return apiRequest<BackendPayload>(apiEndpoints.paymentLink, {
+    method: 'POST',
+    body: {
+      loanId: input.loanId,
+      applicantCode: quessApplicantId || String(application.backendApplicantId ?? ''),
+      userId: application.backendApplicantId ?? 0,
+      amount: input.amount,
+      mode: input.mode,
+    },
   });
 }

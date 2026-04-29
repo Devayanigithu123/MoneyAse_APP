@@ -48,6 +48,7 @@ export default function PANVerificationScreen() {
       updateApplicationData({
         firstName,
         lastName: rest.join(' '),
+        panNumber,
         kycMethod: 'pan',
       });
       showToast('PAN verification completed.', 'success');

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -18,7 +18,6 @@ import {
   getApplicationData,
   updateApplicationData,
 } from '@/src/store/applicationStore';
-import { shouldUseBackend, submitQuessApplicant } from '@/src/services/backendApi';
 import { getShadowStyle } from '@/src/utils/shadows';
 
 type FieldKey =
@@ -57,24 +56,6 @@ export default function LoanApplicationScreen() {
   }));
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const isFormValid = useMemo(
-    () =>
-      formData.firstName.trim().length > 0 &&
-      formData.lastName.trim().length > 0 &&
-      formData.mobile.length === 10 &&
-      formData.aadhaar.length === 12 &&
-      formData.permanentAddressLine1.trim().length > 0 &&
-      formData.permanentCity.trim().length > 0 &&
-      formData.permanentState.trim().length > 0 &&
-      formData.permanentPincode.length === 6 &&
-      formData.officeAddressLine1.trim().length > 0 &&
-      formData.officeCity.trim().length > 0 &&
-      formData.officeState.trim().length > 0 &&
-      formData.officePincode.length === 6 &&
-      formData.consentGiven,
-    [formData]
-  );
 
   const updateField = (field: FieldKey, value: string | boolean) => {
     setFormData((current) => ({
@@ -198,20 +179,13 @@ export default function LoanApplicationScreen() {
       ...formData,
       agreementAccepted: false,
       selfieUri: null,
+      backendApplicantId: null,
+      backendToken: null,
     };
 
     try {
       setIsSubmitting(true);
 
-      if (shouldUseBackend() && !nextApplicationData.backendApplicantId) {
-        showModal(
-          'Applicant not created',
-          'The backend needs a Quess applicant id. Set EXPO_PUBLIC_QUESS_APPLICANT_ID in .env and verify OTP again.'
-        );
-        return;
-      }
-
-      await submitQuessApplicant(nextApplicationData);
       updateApplicationData(nextApplicationData);
 
       showToast('Application details saved. Continue with KYC.', 'success');
@@ -240,7 +214,7 @@ export default function LoanApplicationScreen() {
     }
   ) => (
     <View style={styles.inputGroup}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.label, errors[field] ? styles.labelError : null]}>{label}</Text>
       <TextInput
         style={[styles.input, errors[field] ? styles.inputError : null]}
         placeholder={options?.placeholder}
@@ -378,11 +352,17 @@ export default function LoanApplicationScreen() {
             })}
 
             <TouchableOpacity
-              style={styles.consentRow}
+              style={[styles.consentRow, errors.consentGiven ? styles.consentRowError : null]}
               activeOpacity={0.8}
               onPress={() => updateField('consentGiven', !formData.consentGiven)}
             >
-              <View style={[styles.checkbox, formData.consentGiven && styles.checkboxChecked]}>
+              <View
+                style={[
+                  styles.checkbox,
+                  formData.consentGiven && styles.checkboxChecked,
+                  errors.consentGiven ? styles.checkboxInvalid : null,
+                ]}
+              >
                 {formData.consentGiven ? (
                   <Ionicons name="checkmark" size={14} color={COLORS.textWhite} />
                 ) : null}
@@ -398,9 +378,9 @@ export default function LoanApplicationScreen() {
             ) : null}
 
             <TouchableOpacity
-              style={[styles.submitButton, !isFormValid && styles.submitButtonDisabled]}
+              style={[styles.submitButton, isSubmitting && styles.submitButtonDisabled]}
               onPress={handleSubmit}
-              disabled={!isFormValid || isSubmitting}
+              disabled={isSubmitting}
               activeOpacity={0.85}
             >
               <Text style={styles.submitButtonText}>
@@ -511,6 +491,9 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     marginBottom: 6,
   },
+  labelError: {
+    color: COLORS.error,
+  },
   input: {
     height: 52,
     borderRadius: 10,
@@ -523,6 +506,7 @@ const styles = StyleSheet.create({
   },
   inputError: {
     borderColor: COLORS.error,
+    borderWidth: 2,
     backgroundColor: COLORS.errorLight,
   },
   errorText: {
@@ -542,6 +526,11 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 10,
     marginTop: 6,
+    borderRadius: 10,
+    padding: 6,
+  },
+  consentRowError: {
+    backgroundColor: COLORS.errorLight,
   },
   checkbox: {
     width: 20,
@@ -557,6 +546,10 @@ const styles = StyleSheet.create({
   checkboxChecked: {
     backgroundColor: COLORS.info,
     borderColor: COLORS.info,
+  },
+  checkboxInvalid: {
+    borderColor: COLORS.error,
+    borderWidth: 2,
   },
   consentText: {
     flex: 1,
