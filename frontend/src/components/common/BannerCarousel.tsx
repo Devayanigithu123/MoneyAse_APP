@@ -16,9 +16,10 @@ import type { PromotionalBanner } from '@/src/types/domain';
 type Props = {
   banners: PromotionalBanner[];
   onPress: (banner: PromotionalBanner) => void;
+  loading?: boolean;
 };
 
-export function BannerCarousel({ banners, onPress }: Props) {
+export function BannerCarousel({ banners, onPress, loading = false }: Props) {
   const { width } = useWindowDimensions();
   const [activeIndex, setActiveIndex] = useState(0);
   const cardWidth = useMemo(() => Math.max(width - 48, 280), [width]);
@@ -42,8 +43,13 @@ export function BannerCarousel({ banners, onPress }: Props) {
             <Text style={styles.title}>{item.title}</Text>
             <Text style={styles.subtitle}>{item.subtitle}</Text>
             <Text style={styles.description}>{item.description}</Text>
-            <TouchableOpacity style={styles.cta} onPress={() => onPress(item)} activeOpacity={0.88}>
-              <Text style={styles.ctaText}>{item.cta}</Text>
+            <TouchableOpacity
+              style={[styles.cta, loading ? styles.ctaDisabled : null]}
+              onPress={() => onPress(item)}
+              activeOpacity={0.88}
+              disabled={loading}
+            >
+              <Text style={styles.ctaText}>{loading ? 'Applying...' : item.cta}</Text>
               <Ionicons name="arrow-forward" size={16} color={COLORS.primary} />
             </TouchableOpacity>
           </View>
@@ -106,6 +112,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.textWhite,
     paddingHorizontal: 16,
     paddingVertical: 10,
+  },
+  ctaDisabled: {
+    opacity: 0.75,
   },
   ctaText: {
     fontSize: 13,

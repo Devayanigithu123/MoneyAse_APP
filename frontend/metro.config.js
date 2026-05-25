@@ -19,7 +19,6 @@ config.cacheStores = [
 // // Alternative: use a more aggressive exclusion pattern
 // config.resolver.blacklistRE = /node_modules\/.*\/(android|ios|windows|macos|__tests__|\.git|.*\.android\.js|.*\.ios\.js)$/;
 
-// Reduce the number of workers to decrease resource usage
-config.maxWorkers = 2;
+// Use Metro's default worker count so the first bundle after scanning a QR code is not unnecessarily slow.
 
 module.exports = config;

@@ -20,8 +20,8 @@ export function validatePhone(value: string) {
 }
 
 export function validateOtp(value: string) {
-  if (!/^\d{6}$/.test(value)) {
-    return 'Enter the 6-digit OTP.';
+  if (!/^\d{5}$/.test(value)) {
+    return 'Enter the 5-digit OTP.';
   }
 
   return null;

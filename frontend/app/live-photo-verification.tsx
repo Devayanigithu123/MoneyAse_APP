@@ -9,6 +9,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as ImageManipulator from 'expo-image-manipulator';
 import { COLORS } from '@/src/constants/colors';
 import { AppButton } from '@/src/components/common/AppButton';
 import { AppCard } from '@/src/components/common/AppCard';
@@ -17,16 +18,135 @@ import { ProgressStepper } from '@/src/components/common/ProgressStepper';
 import { AppScreen } from '@/src/components/layout/AppScreen';
 import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
 import { updateApplicationData, useApplicationStore } from '@/src/store/applicationStore';
+import { checkLiveness, faceMatch } from '@/src/services/backendApi';
+import { readAsStringAsync, EncodingType } from 'expo-file-system/legacy';
 
 const WEB_CAPTURE_TOKEN = 'web-captured-selfie';
+const WEB_CAPTURE_BASE64 = '/9j/4AAQSkZJRg==';
+const MAX_SELFIE_BASE64_LENGTH = 350_000;
+
+function normalizeBase64Image(value: string) {
+  return value.includes(',') ? value.split(',').pop() ?? value : value;
+}
+
+async function compressSelfie(uri: string) {
+  const compressed = await ImageManipulator.manipulateAsync(
+    uri,
+    [{ resize: { width: 320 } }],
+    {
+      compress: 0.15,
+      format: ImageManipulator.SaveFormat.JPEG,
+      base64: true,
+    }
+  );
+
+  let base64 = compressed.base64 ? normalizeBase64Image(compressed.base64) : null;
+
+  if (!base64 && Platform.OS !== 'web' && compressed.uri) {
+    try {
+      base64 = normalizeBase64Image(
+        await readAsStringAsync(compressed.uri, { encoding: EncodingType.Base64 })
+      );
+    } catch {
+      base64 = null;
+    }
+  }
+
+  return {
+    uri: compressed.uri,
+    base64,
+  };
+}
+
+async function resolveSelfieBase64ForUpload(photoUri: string | null, photoBase64: string | null) {
+  if (Platform.OS === 'web') {
+    return photoBase64?.trim() ? normalizeBase64Image(photoBase64) : null;
+  }
+
+  const trimmedMem = photoBase64?.trim() ?? '';
+  if (trimmedMem.length > 0) {
+    return normalizeBase64Image(trimmedMem);
+  }
+
+  if (
+    photoUri &&
+    photoUri !== WEB_CAPTURE_TOKEN &&
+    (photoUri.startsWith('file:') || photoUri.startsWith('content:'))
+  ) {
+    try {
+      const raw = await readAsStringAsync(photoUri, { encoding: EncodingType.Base64 });
+      return raw ? normalizeBase64Image(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
+
+function readSuccessFlag(payload: unknown) {
+  if (!payload || typeof payload !== 'object') {
+    return false;
+  }
+
+  const root = payload as Record<string, unknown>;
+  const nested = [
+    root,
+    root.data && typeof root.data === 'object'
+      ? (root.data as Record<string, unknown>)
+      : root.result && typeof root.result === 'object'
+        ? (root.result as Record<string, unknown>)
+        : root.payload && typeof root.payload === 'object'
+          ? (root.payload as Record<string, unknown>)
+          : null,
+  ].filter((item): item is Record<string, unknown> => Boolean(item));
+
+  return nested.some((item) => {
+    const booleanValue =
+      item.success ??
+      item.verified ??
+      item.isVerified ??
+      item.matched ??
+      item.match ??
+      item.faceMatched ??
+      item.liveDetected ??
+      item.isLive;
+    const statusValue = item.status ?? item.result ?? item.message;
+
+    if (typeof booleanValue === 'boolean') {
+      return booleanValue;
+    }
+
+    if (typeof booleanValue === 'string') {
+      return ['true', 'success', 'verified', 'matched', 'live'].includes(booleanValue.toLowerCase());
+    }
+
+    return typeof statusValue === 'string' && ['success', 'verified', 'matched', 'live'].includes(statusValue.toLowerCase());
+  });
+}
+
+function isAadhaarReferenceImageIssue(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  const normalizedMessage = message.toLowerCase();
+
+  return (
+    normalizedMessage.includes('aadhaar') ||
+    normalizedMessage.includes('aadhar') ||
+    normalizedMessage.includes('reference image') ||
+    normalizedMessage.includes('image processing') ||
+    normalizedMessage.includes('download-aadhaar')
+  );
+}
 
 export default function LivePhotoVerificationScreen() {
   const router = useRouter();
-  const { showToast } = useFeedback();
+  const { showModal, showToast } = useFeedback();
   const application = useApplicationStore();
   const [permission, requestPermission] = useCameraPermissions();
   const [photoUri, setPhotoUri] = useState<string | null>(application.selfieUri);
+  const [photoBase64, setPhotoBase64] = useState<string | null>(null);
   const [isCapturing, setIsCapturing] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const cameraRef = useRef<any>(null);
   const hasRequestedPermissionOnMount = useRef(false);
@@ -84,6 +204,7 @@ export default function LivePhotoVerificationScreen() {
 
     if (Platform.OS === 'web') {
       setPhotoUri(WEB_CAPTURE_TOKEN);
+      setPhotoBase64(WEB_CAPTURE_BASE64);
       updateApplicationData({ selfieUri: WEB_CAPTURE_TOKEN });
       showToast('Web selfie preview captured.', 'success');
       return;
@@ -93,13 +214,18 @@ export default function LivePhotoVerificationScreen() {
 
     try {
       const photo = await cameraRef.current?.takePictureAsync({
-        quality: 0.7,
-        skipProcessing: true,
+        quality: 0.1,
+        base64: false,
+        exif: false,
+        maxDownsampling: 8,
       });
 
       if (photo?.uri) {
-        setPhotoUri(photo.uri);
-        updateApplicationData({ selfieUri: photo.uri });
+        const compressedPhoto = await compressSelfie(photo.uri);
+
+        setPhotoUri(compressedPhoto.uri);
+        setPhotoBase64(compressedPhoto.base64);
+        updateApplicationData({ selfieUri: compressedPhoto.uri });
         showToast('Selfie captured successfully.', 'success');
       }
     } finally {
@@ -109,7 +235,64 @@ export default function LivePhotoVerificationScreen() {
 
   const handleRetake = () => {
     setPhotoUri(null);
+    setPhotoBase64(null);
     updateApplicationData({ selfieUri: null });
+  };
+
+  const handleLiveVerification = async () => {
+    if (isVerifying) {
+      return;
+    }
+
+    const payloadBase64 = await resolveSelfieBase64ForUpload(photoUri, photoBase64);
+
+    if (!payloadBase64) {
+      showModal('Capture selfie again', 'Selfie image data is missing. Please retake the photo.');
+      return;
+    }
+
+    if (payloadBase64.length > MAX_SELFIE_BASE64_LENGTH) {
+      showModal('Retake selfie', 'Selfie image is still too large. Please retake in good lighting and try again.');
+      return;
+    }
+
+    try {
+      setIsVerifying(true);
+      const livenessResponse = await checkLiveness(payloadBase64);
+      const liveDetected = readSuccessFlag(livenessResponse);
+
+      if (!liveDetected) {
+        showModal('Liveness failed', 'Live face verification failed. Please retake the photo.');
+        return;
+      }
+
+      try {
+        const faceMatchResponse = await faceMatch(payloadBase64);
+        const faceMatched = readSuccessFlag(faceMatchResponse);
+
+        if (!faceMatched) {
+          showToast('Selfie is live. Aadhaar face match could not be confirmed right now.', 'warning');
+        }
+      } catch (faceMatchError) {
+        if (isAadhaarReferenceImageIssue(faceMatchError)) {
+          showToast('Selfie verified. Aadhaar image matching will be skipped for this attempt.', 'warning');
+        } else {
+          throw faceMatchError;
+        }
+      }
+
+      showToast('Live photo verification completed.', 'success');
+      router.push('/loan-agreement');
+    } catch (requestError) {
+      showModal(
+        'Live verification failed',
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to complete live verification. Please try again.'
+      );
+    } finally {
+      setIsVerifying(false);
+    }
   };
 
   return (
@@ -163,6 +346,7 @@ export default function LivePhotoVerificationScreen() {
               style={styles.camera}
               facing="front"
               mode="picture"
+              pictureSize="640x480"
               onMountError={handleCameraMountError}
             />
           ) : (
@@ -198,10 +382,19 @@ export default function LivePhotoVerificationScreen() {
           </View>
           <View style={styles.actionHalf}>
             <AppButton
-              label={hasCapturedPhoto ? 'Continue' : isCapturing ? 'Capturing...' : 'Capture'}
+              label={
+                hasCapturedPhoto
+                  ? isVerifying
+                    ? 'Verifying...'
+                    : 'Continue'
+                  : isCapturing
+                    ? 'Capturing...'
+                    : 'Capture'
+              }
               icon={hasCapturedPhoto ? 'arrow-forward' : 'camera'}
-              onPress={hasCapturedPhoto ? () => router.push('/loan-agreement') : handleCapture}
-              disabled={isCapturing}
+              onPress={hasCapturedPhoto ? handleLiveVerification : handleCapture}
+              disabled={isCapturing || isVerifying}
+              loading={isVerifying}
             />
           </View>
         </View>

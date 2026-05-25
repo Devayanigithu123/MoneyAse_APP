@@ -7,20 +7,30 @@ import type {
 import { apiRequest } from '@/src/services/apiClient';
 import { apiEndpoints, apiMethods, withPathParams } from '@/src/services/apiConfig';
 
+const DASHBOARD_TIMEOUT_MS = 3500;
+
 export async function fetchDashboardData() {
-  return apiRequest<DashboardPayload>(apiEndpoints.dashboard);
+  return apiRequest<DashboardPayload>(apiEndpoints.dashboard, {
+    timeoutMs: DASHBOARD_TIMEOUT_MS,
+  });
 }
 
 export async function fetchLoanHistory() {
-  return apiRequest<LoanSummary[]>(apiEndpoints.loanHistory);
+  return apiRequest<LoanSummary[]>(apiEndpoints.loanHistory, {
+    timeoutMs: DASHBOARD_TIMEOUT_MS,
+  });
 }
 
 export async function fetchNotifications() {
-  return apiRequest<NotificationItem[]>(apiEndpoints.notifications);
+  return apiRequest<NotificationItem[]>(apiEndpoints.notifications, {
+    timeoutMs: DASHBOARD_TIMEOUT_MS,
+  });
 }
 
 export async function fetchUserProfile() {
-  return apiRequest<UserProfile>(apiEndpoints.profile);
+  return apiRequest<UserProfile>(apiEndpoints.profile, {
+    timeoutMs: DASHBOARD_TIMEOUT_MS,
+  });
 }
 
 export async function submitRepayment(input: {

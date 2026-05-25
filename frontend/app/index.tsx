@@ -7,7 +7,6 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { COLORS } from '@/src/constants/colors';
 
 const introLogo = require('../assets/images/logoIntro.png');
 
@@ -56,7 +55,7 @@ export default function SplashScreen() {
 
     const timer = setTimeout(() => {
       router.replace('/permissions');
-    }, 4500);
+    }, 700);
 
     return () => clearTimeout(timer);
   }, [accentPulse, fade, router, scale, translateY]);

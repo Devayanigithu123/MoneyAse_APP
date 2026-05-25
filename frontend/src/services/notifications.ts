@@ -1,20 +1,31 @@
 import { Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
+import Constants from 'expo-constants';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: false,
-    shouldSetBadge: false,
-  }),
-});
+async function getNotifications() {
+  const Notifications = await import('expo-notifications');
+
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: false,
+      shouldSetBadge: false,
+    }),
+  });
+
+  return Notifications;
+}
+
+function isExpoGo() {
+  return Constants.appOwnership === 'expo';
+}
 
 export async function requestAppNotificationPermission() {
-  if (Platform.OS === 'web') {
+  if (Platform.OS === 'web' || isExpoGo()) {
     return { granted: false, reason: 'Notifications preview is available on device builds only.' };
   }
 
+  const Notifications = await getNotifications();
   const existing = await Notifications.getPermissionsAsync();
 
   if (existing.granted) {
@@ -29,10 +40,11 @@ export async function requestAppNotificationPermission() {
 }
 
 export async function scheduleRepaymentReminder() {
-  if (Platform.OS === 'web') {
+  if (Platform.OS === 'web' || isExpoGo()) {
     return false;
   }
 
+  const Notifications = await getNotifications();
   await Notifications.scheduleNotificationAsync({
     content: {
       title: 'MoneyAse repayment reminder',

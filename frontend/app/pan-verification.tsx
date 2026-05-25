@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '@/src/constants/colors';
 import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
 import {
+  getApplicationData,
   getApplicantFullName,
   updateApplicationData,
 } from '@/src/store/applicationStore';
@@ -23,9 +24,18 @@ import { validatePan } from '@/src/utils/validation';
 export default function PANVerificationScreen() {
   const router = useRouter();
   const { showModal, showToast } = useFeedback();
+  const application = getApplicationData();
   const [panNumber, setPanNumber] = useState('');
   const [name, setName] = useState(getApplicantFullName());
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [verificationState, setVerificationState] = useState<'idle' | 'verified' | 'failed'>('idle');
+  const [verificationMessage, setVerificationMessage] = useState('');
+
+  React.useEffect(() => {
+    setPanNumber(application.panNumber || '');
+    const fullName = getApplicantFullName() || application.firstName || '';
+    setName(fullName.toUpperCase());
+  }, [application.firstName, application.panNumber]);
 
   const handleVerify = async () => {
     const panError = validatePan(panNumber);
@@ -42,7 +52,13 @@ export default function PANVerificationScreen() {
 
     try {
       setIsSubmitting(true);
-      await verifyPan({ panNumber, name });
+      const response = await verifyPan({ panNumber, name: name.toUpperCase() });
+      const verified = Boolean(
+        response &&
+          typeof response === 'object' &&
+          'success' in response &&
+          (response as { success?: unknown }).success === true
+      );
 
       const [firstName = '', ...rest] = name.trim().split(/\s+/);
       updateApplicationData({
@@ -51,9 +67,23 @@ export default function PANVerificationScreen() {
         panNumber,
         kycMethod: 'pan',
       });
-      showToast('PAN verification completed.', 'success');
-      router.push('/kyc-verified');
+
+      if (verified) {
+        setVerificationState('verified');
+        setVerificationMessage('PAN verified successfully.');
+        showToast('PAN verified successfully.', 'success');
+      } else {
+        setVerificationState('failed');
+        setVerificationMessage('PAN verification failed.');
+        showToast('PAN verification failed.', 'warning');
+      }
     } catch (requestError) {
+      setVerificationState('failed');
+      setVerificationMessage(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to verify PAN. Please try again.'
+      );
       showModal(
         'PAN verification failed',
         requestError instanceof Error
@@ -116,7 +146,7 @@ export default function PANVerificationScreen() {
               placeholder="Enter full name"
               placeholderTextColor={COLORS.textLight}
               value={name}
-              onChangeText={setName}
+              onChangeText={(value) => setName(value.toUpperCase())}
               autoCapitalize="words"
             />
           </View>
@@ -128,6 +158,29 @@ export default function PANVerificationScreen() {
             Your PAN details will be verified with government records
           </Text>
         </View>
+
+        {verificationState !== 'idle' ? (
+          <View
+            style={[
+              styles.resultBox,
+              verificationState === 'verified' ? styles.resultBoxSuccess : styles.resultBoxFailure,
+            ]}
+          >
+            <Ionicons
+              name={verificationState === 'verified' ? 'checkmark-circle' : 'close-circle'}
+              size={22}
+              color={verificationState === 'verified' ? COLORS.success : COLORS.error}
+            />
+            <Text
+              style={[
+                styles.resultText,
+                verificationState === 'verified' ? styles.resultTextSuccess : styles.resultTextFailure,
+              ]}
+            >
+              {verificationMessage}
+            </Text>
+          </View>
+        ) : null}
 
         <View style={styles.spacer} />
 
@@ -233,6 +286,34 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.textSecondary,
     lineHeight: 20,
+  },
+  resultBox: {
+    marginTop: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1,
+  },
+  resultBoxSuccess: {
+    backgroundColor: COLORS.successLight,
+    borderColor: COLORS.success,
+  },
+  resultBoxFailure: {
+    backgroundColor: COLORS.errorLight,
+    borderColor: COLORS.error,
+  },
+  resultText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  resultTextSuccess: {
+    color: COLORS.success,
+  },
+  resultTextFailure: {
+    color: COLORS.error,
   },
   spacer: {
     flex: 1,

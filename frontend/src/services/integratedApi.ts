@@ -22,6 +22,7 @@ import {
 type UnknownRecord = Record<string, unknown>;
 
 const readNotificationIds = new Set<string>();
+const BACKEND_SNAPSHOT_TIMEOUT_MS = 1500;
 
 function asRecord(value: unknown): UnknownRecord | null {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -402,7 +403,11 @@ async function fetchBackendSnapshot() {
     return null;
   }
 
-  return fetchApplicantStatus();
+  if (!getApplicationData().backendToken) {
+    return null;
+  }
+
+  return fetchApplicantStatus({ timeoutMs: BACKEND_SNAPSHOT_TIMEOUT_MS });
 }
 
 export async function fetchDashboardData(): Promise<DashboardPayload> {
@@ -413,39 +418,25 @@ export async function fetchDashboardData(): Promise<DashboardPayload> {
   }
 
   try {
-    const backendDashboard = await remoteApi.fetchDashboardData();
+    const snapshot = await fetchBackendSnapshot();
+
+    if (!snapshot) {
+      return fallbackDashboard;
+    }
+
+    const loanRecords = getLoanRecords(snapshot);
+    const loans = loanRecords.length
+      ? loanRecords.map((record, index) => normalizeLoan(record, index, fallbackDashboard.loans[index]))
+      : fallbackDashboard.loans;
 
     return {
       ...fallbackDashboard,
-      ...backendDashboard,
-      user: buildUserProfile(backendDashboard.user, fallbackDashboard.user),
-      creditScore: buildCreditScore(backendDashboard.creditScore, fallbackDashboard.creditScore),
-      loans: Array.isArray(backendDashboard.loans) && backendDashboard.loans.length > 0
-        ? backendDashboard.loans
-        : fallbackDashboard.loans,
+      user: buildUserProfile(snapshot, fallbackDashboard.user),
+      creditScore: buildCreditScore(snapshot, fallbackDashboard.creditScore),
+      loans,
     };
   } catch {
-    try {
-      const snapshot = await fetchBackendSnapshot();
-
-      if (!snapshot) {
-        return fallbackDashboard;
-      }
-
-      const loanRecords = getLoanRecords(snapshot);
-      const loans = loanRecords.length
-        ? loanRecords.map((record, index) => normalizeLoan(record, index, fallbackDashboard.loans[index]))
-        : fallbackDashboard.loans;
-
-      return {
-        ...fallbackDashboard,
-        user: buildUserProfile(snapshot, fallbackDashboard.user),
-        creditScore: buildCreditScore(snapshot, fallbackDashboard.creditScore),
-        loans,
-      };
-    } catch {
-      return fallbackDashboard;
-    }
+    return fallbackDashboard;
   }
 }
 
@@ -457,20 +448,14 @@ export async function fetchLoanHistory(): Promise<LoanSummary[]> {
   }
 
   try {
-    const backendLoans = await remoteApi.fetchLoanHistory();
+    const snapshot = await fetchBackendSnapshot();
+    const loanRecords = getLoanRecords(snapshot);
 
-    return Array.isArray(backendLoans) && backendLoans.length > 0 ? backendLoans : fallbackLoans;
+    return loanRecords.length
+      ? loanRecords.map((record, index) => normalizeLoan(record, index, fallbackLoans[index]))
+      : fallbackLoans;
   } catch {
-    try {
-      const snapshot = await fetchBackendSnapshot();
-      const loanRecords = getLoanRecords(snapshot);
-
-      return loanRecords.length
-        ? loanRecords.map((record, index) => normalizeLoan(record, index, fallbackLoans[index]))
-        : fallbackLoans;
-    } catch {
-      return fallbackLoans;
-    }
+    return fallbackLoans;
   }
 }
 
@@ -482,22 +467,11 @@ export async function fetchNotifications(): Promise<NotificationItem[]> {
   }
 
   try {
-    const backendNotifications = await remoteApi.fetchNotifications();
-    const notifications = Array.isArray(backendNotifications) && backendNotifications.length > 0
-      ? backendNotifications
-      : buildBackendNotifications([], fallbackNotifications);
+    const loans = await fetchLoanHistory();
 
-    return notifications.map((notification) =>
-      readNotificationIds.has(notification.id) ? { ...notification, unread: false } : notification
-    );
+    return buildBackendNotifications(loans, fallbackNotifications);
   } catch {
-    try {
-      const loans = await fetchLoanHistory();
-
-      return buildBackendNotifications(loans, fallbackNotifications);
-    } catch {
-      return buildBackendNotifications([], fallbackNotifications);
-    }
+    return buildBackendNotifications([], fallbackNotifications);
   }
 }
 
@@ -509,17 +483,11 @@ export async function fetchUserProfile(): Promise<UserProfile> {
   }
 
   try {
-    const backendProfile = await remoteApi.fetchUserProfile();
+    const snapshot = await fetchBackendSnapshot();
 
-    return buildUserProfile(backendProfile, fallbackProfile);
+    return snapshot ? buildUserProfile(snapshot, fallbackProfile) : fallbackProfile;
   } catch {
-    try {
-      const snapshot = await fetchBackendSnapshot();
-
-      return snapshot ? buildUserProfile(snapshot, fallbackProfile) : fallbackProfile;
-    } catch {
-      return fallbackProfile;
-    }
+    return fallbackProfile;
   }
 }
 

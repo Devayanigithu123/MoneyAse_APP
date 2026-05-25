@@ -16,18 +16,252 @@ import { BannerCarousel } from '@/src/components/common/BannerCarousel';
 import { AppScreen } from '@/src/components/layout/AppScreen';
 import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
 import { useDashboardData } from '@/src/hooks/useAppData';
-import { resetApplicationData } from '@/src/store/applicationStore';
+import { getApplicationData, resetApplicationData, updateApplicationData } from '@/src/store/applicationStore';
+import {
+  createQuessApplicantCode,
+  createQuessApplicant,
+  fetchApplicantStatus,
+  getBackendApplicantId,
+  getBackendToken,
+} from '@/src/services/backendApi';
+import { quessApplicantId } from '@/src/services/apiConfig';
 import * as mockApi from '@/src/services/mockApi';
 import type { DashboardPayload } from '@/src/types/domain';
 import { formatInitials } from '@/src/utils/formatters';
 
 const dashboardLogo = require('../assets/images/logoDashboard.png');
 
+type ApplicantPrefill = {
+  firstName?: string;
+  lastName?: string;
+  mobile?: string;
+  email?: string;
+  aadhaar?: string;
+  permanentAddressLine1?: string;
+  permanentCity?: string;
+  permanentState?: string;
+  permanentPincode?: string;
+  officeAddressLine1?: string;
+  officeCity?: string;
+  officeState?: string;
+  officePincode?: string;
+};
+
+type ApiApplicantData = {
+  id?: number | string;
+  firstName?: string;
+  lastName?: string;
+  fullName?: string;
+  name?: string;
+  contactNo?: string;
+  mobile?: string;
+  phone?: string;
+  email?: string;
+  emailId?: string;
+  addressLine?: string;
+  address?: string;
+  pinCode?: string;
+  pincode?: string;
+  city?: string | null;
+  state?: string;
+  aadhaar?: string;
+  aadhaarNumber?: string;
+  officeAddress1?: string;
+  officeAddressLine1?: string;
+  officeCity?: string;
+  officeState?: string;
+  officePinCode?: string;
+  officePincode?: string;
+  permanentAddress1?: string;
+  permanentAddressLine1?: string;
+  permanentCity?: string;
+  permanentState?: string;
+  permanentPinCode?: string;
+  permanentPincode?: string;
+};
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
+}
+
+function readString(source: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = source[key];
+
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+
+    if (typeof value === 'number') {
+      return String(value);
+    }
+  }
+
+  return undefined;
+}
+
+function hasApplicantFields(record: Record<string, unknown>) {
+  return Boolean(
+    readString(record, [
+      'firstName',
+      'lastName',
+      'fullName',
+      'name',
+      'contactNo',
+      'mobile',
+      'phone',
+      'aadhaarNumber',
+      'aadhaar',
+      'permanentAddress1',
+      'addressLine',
+      'address',
+    ]) || typeof record.id === 'number'
+  );
+}
+
+function getApplicantData(response: unknown) {
+  const queue = [asRecord(response)].filter((item): item is Record<string, unknown> => Boolean(item));
+  const visited = new Set<Record<string, unknown>>();
+  const preferredKeys = [
+    'applicant',
+    'customer',
+    'user',
+    'data',
+    'result',
+    'payload',
+    'details',
+    'profile',
+  ];
+
+  while (queue.length > 0) {
+    const record = queue.shift();
+
+    if (!record || visited.has(record)) {
+      continue;
+    }
+
+    visited.add(record);
+
+    if (hasApplicantFields(record)) {
+      return record;
+    }
+
+    preferredKeys.forEach((key) => {
+      const nested = asRecord(record[key]);
+
+      if (nested && !visited.has(nested)) {
+        queue.push(nested);
+      }
+    });
+  }
+
+  return null;
+}
+
+function isSuccessResponse(response: unknown) {
+  const payload = asRecord(response);
+
+  const nested =
+    asRecord(payload?.data) ??
+    asRecord(payload?.result) ??
+    asRecord(payload?.payload) ??
+    asRecord(payload?.applicant);
+
+  return (
+    payload?.success === true ||
+    nested?.success === true ||
+    Boolean(getApplicantData(response)) ||
+    Boolean(getBackendToken(asRecord(response)))
+  );
+}
+
+function isFailureResponse(response: unknown) {
+  const payload = asRecord(response);
+
+  const nested =
+    asRecord(payload?.data) ??
+    asRecord(payload?.result) ??
+    asRecord(payload?.payload) ??
+    asRecord(payload?.applicant);
+
+  if (getBackendToken(asRecord(response))) {
+    return false;
+  }
+
+  return payload?.success === false || nested?.success === false;
+}
+
+function isAlreadyProcessedApplicant(response: unknown) {
+  const payload = asRecord(response);
+  const nested =
+    asRecord(payload?.data) ??
+    asRecord(payload?.result) ??
+    asRecord(payload?.payload) ??
+    asRecord(payload?.applicant);
+
+  const message = String(
+    payload?.message ??
+      nested?.message ??
+      ''
+  ).toLowerCase();
+
+  return (
+    response instanceof Error ||
+    message.includes('face match already done') ||
+    message.includes('already exists') ||
+    message.includes('already processed') ||
+    message.includes('already completed') ||
+    message.includes('already in process') ||
+    message.includes('application in process')
+  );
+}
+
+function buildApplicantPrefill(response: unknown): ApplicantPrefill | null {
+  const applicant = getApplicantData(response);
+
+  if (!applicant) {
+    return null;
+  }
+
+  const apiApplicant = applicant as ApiApplicantData;
+  const displayName = apiApplicant.fullName ?? apiApplicant.name;
+  const [firstNameFromDisplayName, ...remainingNameParts] = displayName?.trim().split(/\s+/) ?? [];
+  const prefill: ApplicantPrefill = {
+    firstName: apiApplicant.firstName ?? firstNameFromDisplayName,
+    lastName: apiApplicant.lastName ?? remainingNameParts.join(' '),
+    mobile: apiApplicant.contactNo ?? apiApplicant.mobile ?? apiApplicant.phone,
+    email: apiApplicant.email ?? apiApplicant.emailId,
+    aadhaar: apiApplicant.aadhaarNumber ?? apiApplicant.aadhaar,
+    permanentAddressLine1:
+      apiApplicant.permanentAddress1 ??
+      apiApplicant.permanentAddressLine1 ??
+      apiApplicant.addressLine ??
+      apiApplicant.address,
+    permanentCity: apiApplicant.permanentCity ?? apiApplicant.city ?? undefined,
+    permanentState: apiApplicant.permanentState ?? apiApplicant.state,
+    permanentPincode:
+      apiApplicant.permanentPinCode ??
+      apiApplicant.permanentPincode ??
+      apiApplicant.pinCode ??
+      apiApplicant.pincode,
+    officeAddressLine1: apiApplicant.officeAddress1 ?? apiApplicant.officeAddressLine1,
+    officeCity: apiApplicant.officeCity,
+    officeState: apiApplicant.officeState,
+    officePincode: apiApplicant.officePinCode ?? apiApplicant.officePincode,
+  };
+  const cleanedPrefill = Object.fromEntries(
+    Object.entries(prefill).filter(([, value]) => typeof value === 'string' && value.length > 0)
+  ) as ApplicantPrefill;
+
+  return Object.keys(cleanedPrefill).length > 0 ? cleanedPrefill : null;
+}
+
 export default function DashboardScreen() {
   const router = useRouter();
-  const { showToast } = useFeedback();
+  const { showModal, showToast } = useFeedback();
   const { data, isLoading, isError, refetch } = useDashboardData();
   const [fallbackData, setFallbackData] = React.useState<DashboardPayload | null>(null);
+  const [isCreatingApplicant, setIsCreatingApplicant] = React.useState(false);
   const dashboardData = data ?? fallbackData;
 
   React.useEffect(() => {
@@ -58,6 +292,97 @@ export default function DashboardScreen() {
   }
 
   const unreadNotifications = dashboardData ? 2 : 0;
+
+  const handleApplyLoan = async () => {
+    if (isCreatingApplicant) {
+      return;
+    }
+
+    const currentApplication = getApplicationData();
+    const mobileFromSession = currentApplication.mobile.trim();
+
+    if (!mobileFromSession) {
+      showModal('Mobile number missing', 'Please complete OTP verification and try again.');
+      return;
+    }
+
+    try {
+      setIsCreatingApplicant(true);
+      resetApplicationData();
+      updateApplicationData({
+        mobile: mobileFromSession,
+        phoneVerified: currentApplication.phoneVerified,
+        otpLastSentAt: currentApplication.otpLastSentAt,
+        backendToken: currentApplication.backendToken,
+      });
+
+      const applicantCode = quessApplicantId || createQuessApplicantCode(mobileFromSession);
+      const createApplicantResponse = await createQuessApplicant(mobileFromSession, applicantCode);
+      console.log('CREATE APPLICANT RESPONSE:', createApplicantResponse);
+      const isApplicantEligible = isSuccessResponse(createApplicantResponse);
+
+      if (isFailureResponse(createApplicantResponse) || !isApplicantEligible) {
+        if (isAlreadyProcessedApplicant(createApplicantResponse)) {
+          showToast('Existing customer found. Starting another loan application.', 'info');
+        } else {
+          showModal('Not eligible', 'You are not eligible.');
+          return;
+        }
+      }
+
+      if (!isApplicantEligible && !isAlreadyProcessedApplicant(createApplicantResponse)) {
+        showModal('Not eligible', 'You are not eligible.');
+        return;
+      }
+
+      let apiApplicantData = getApplicantData(createApplicantResponse);
+      let applicantResponse = createApplicantResponse;
+      const createResponseToken = getBackendToken(createApplicantResponse);
+
+      if (!apiApplicantData && createResponseToken) {
+        const applicantStatusResponse = await fetchApplicantStatus();
+        const statusApplicantData = getApplicantData(applicantStatusResponse);
+
+        if (isFailureResponse(applicantStatusResponse)) {
+          showModal('Not eligible', 'You are not eligible.');
+          return;
+        }
+
+        if (statusApplicantData && isSuccessResponse(applicantStatusResponse)) {
+          apiApplicantData = statusApplicantData;
+          applicantResponse = applicantStatusResponse;
+        }
+      }
+
+      console.log('APPLICANT PREFILL SOURCE: API', apiApplicantData);
+      const applicantPrefill = apiApplicantData ? buildApplicantPrefill(applicantResponse) : null;
+
+      const applicationPrefill = {
+        ...(applicantPrefill ?? {}),
+        backendToken: createResponseToken ?? getApplicationData().backendToken,
+        backendApplicantCode: applicantCode,
+        backendApplicantId: getBackendApplicantId(applicantResponse) ?? getBackendApplicantId(createApplicantResponse),
+      };
+
+      console.log('APPLICANT PREFILL SAVED:', applicationPrefill);
+      updateApplicationData(applicationPrefill);
+
+      showToast(
+        applicantPrefill ? 'Applicant details loaded.' : 'Applicant eligible. Please fill the form.',
+        'success'
+      );
+      router.push('/loan-application');
+    } catch (requestError) {
+      showModal(
+        'Applicant creation failed',
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to create applicant. Please try again.'
+      );
+    } finally {
+      setIsCreatingApplicant(false);
+    }
+  };
 
   return (
     <AppScreen scroll contentStyle={styles.container}>
@@ -92,14 +417,14 @@ export default function DashboardScreen() {
         <Text style={styles.sectionTitle}>Featured offers</Text>
         <BannerCarousel
           banners={dashboardData.banners}
+          loading={isCreatingApplicant}
           onPress={(banner) => {
             if (banner.title === 'Trusted Alerts') {
               router.push('/notifications');
               return;
             }
 
-            resetApplicationData();
-            router.push('/loan-application');
+            handleApplyLoan();
           }}
         />
       </View>
@@ -191,10 +516,7 @@ export default function DashboardScreen() {
               key={product.id}
               style={styles.productCard}
               activeOpacity={0.9}
-              onPress={() => {
-                resetApplicationData();
-                router.push('/loan-application');
-              }}
+              onPress={handleApplyLoan}
             >
               <View
                 style={[

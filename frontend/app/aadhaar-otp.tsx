@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.backgroundGray,
   },
   otpInputFilled: {
-    borderColor: '#10B981',
+    borderColor: '#12ac78',
     backgroundColor: '#D1FAE5',
   },
   resendContainer: {

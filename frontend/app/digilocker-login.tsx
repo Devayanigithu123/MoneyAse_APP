@@ -32,6 +32,7 @@ export default function DigilockerLoginScreen() {
     updateApplicationData({
       aadhaar: aadhaarNumber,
       kycMethod: 'digilocker',
+      digilockerVerified: false,
     });
     showToast('DigiLocker OTP sent for Aadhaar verification.', 'success');
     router.push('/aadhaar-otp');

@@ -4,7 +4,7 @@ const cors = require('cors');
 const express = require('express');
 const helmet = require('helmet');
 const morgan = require('morgan');
-const { sendRequiredProviderResponse } = require('./providerClient');
+const { requestProvider, sendRequiredProviderResponse } = require('./providerClient');
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
@@ -32,6 +32,14 @@ app.use(
 
 app.use((request, response, next) => {
   if (!appApiKey || request.path === '/health') {
+    next();
+    return;
+  }
+
+  if (
+    request.path === '/api/quess-emi/digilocker/callback' ||
+    request.path === '/quess/digilocker/callback'
+  ) {
     next();
     return;
   }
@@ -189,6 +197,148 @@ function addNotification(notification) {
   ];
 }
 
+function buildDigilockerCallbackHtml(request) {
+  const returnUrl = readDigilockerCallbackValue(request, 'returnUrl') || 'moneyase://kyc-selection';
+  const queryParams = new URLSearchParams(request.query || {});
+  queryParams.delete('returnUrl');
+  const appendedQuery = queryParams.toString();
+  const deepLink = appendedQuery
+    ? `${returnUrl}${returnUrl.includes('?') ? '&' : '?'}${appendedQuery}`
+    : returnUrl;
+  const safeDeepLink = deepLink.replace(/"/g, '&quot;');
+  // Escape for embedding inside a double-quoted JS string literal (do not use HTML entities — they break JSON.parse in the app WebView).
+  const callbackPayload = JSON.stringify({
+    type: 'digilocker_callback',
+    status: 'success',
+    client_id: readDigilockerCallbackValue(request, 'client_id') || readDigilockerCallbackValue(request, 'clientId'),
+    gateway: readDigilockerCallbackValue(request, 'gateway'),
+  })
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/</g, '\\u003c');
+
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DigiLocker Verification Complete</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background: #f7f9fc;
+        color: #163a86;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        margin: 0;
+        padding: 24px;
+        text-align: center;
+      }
+      .card {
+        max-width: 420px;
+        width: 100%;
+        background: #fff;
+        border-radius: 18px;
+        padding: 28px;
+        box-shadow: 0 12px 36px rgba(22, 58, 134, 0.12);
+      }
+      .title {
+        font-size: 22px;
+        font-weight: 700;
+        margin-bottom: 12px;
+      }
+      .copy {
+        color: #5f6f8f;
+        line-height: 1.6;
+        margin-bottom: 22px;
+      }
+      .button {
+        display: inline-block;
+        background: #163a86;
+        color: white;
+        text-decoration: none;
+        padding: 12px 18px;
+        border-radius: 999px;
+        font-weight: 700;
+      }
+      .small {
+        font-size: 12px;
+        color: #7b879c;
+        margin-top: 16px;
+        word-break: break-word;
+      }
+    </style>
+    <script>
+      setTimeout(function () {
+        try {
+          if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+            window.ReactNativeWebView.postMessage("${callbackPayload}");
+            return;
+          }
+        } catch (error) {
+          // If the bridge is unavailable, fall through to the deep link.
+        }
+
+        window.location.href = "${safeDeepLink}";
+      }, 100);
+    </script>
+  </head>
+  <body>
+    <div class="card">
+      <div class="title">Verification complete</div>
+      <div class="copy">
+        Aadhaar verification finished successfully. Returning you to the MoneyAse app now.
+      </div>
+      <a class="button" href="${safeDeepLink}">Open MoneyAse</a>
+      <div class="small">If the app does not return automatically, tap the button above.</div>
+    </div>
+  </body>
+</html>`;
+}
+
+function readDigilockerCallbackValue(request, key) {
+  const queryValue = request.query?.[key];
+  const bodyValue = request.body?.[key];
+  const value = queryValue ?? bodyValue;
+
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function isDigilockerSuccess(request) {
+  return readDigilockerCallbackValue(request, 'status').toLowerCase() === 'success';
+}
+
+async function triggerDigilockerAadhaarDownload(request) {
+  const clientId =
+    readDigilockerCallbackValue(request, 'client_id') ||
+    readDigilockerCallbackValue(request, 'clientId');
+
+  console.log('DigiLocker callback query:', request.query);
+  console.log('DigiLocker callback body:', request.body);
+
+  if (!clientId || !isDigilockerSuccess(request)) {
+    return;
+  }
+
+  try {
+    await requestProvider(request, '/api/quess-emi/digilocker/download-aadhaar', {
+      method: 'POST',
+      body: { clientId },
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn('Unable to trigger DigiLocker Aadhaar download:', message);
+  }
+}
+
+async function handleDigilockerCallback(request, response) {
+  await triggerDigilockerAadhaarDownload(request);
+  response.setHeader('Content-Type', 'text/html; charset=utf-8');
+  response.send(buildDigilockerCallbackHtml(request));
+}
+
 function proxyProvider(path, optionsForRequest) {
   return async (request, response, next) => {
     try {
@@ -293,6 +443,10 @@ app.post('/api/auth/verify-otp', proxyProvider('/api/auth/verify-otp'));
 app.post('/api/quess-emi/create-applicant', proxyProvider('/api/quess-emi/create-applicant'));
 app.post('/api/quess-emi/submit-applicant', proxyProvider('/api/quess-emi/submit-applicant'));
 app.post('/api/quess-emi/verify-pan', proxyProvider('/api/quess-emi/verify-pan'));
+app.all('/api/quess-emi/digilocker/callback', handleDigilockerCallback);
+app.all('/quess/digilocker/callback', handleDigilockerCallback);
+app.post('/api/quess-emi/digilocker/download-aadhaar', proxyProvider('/api/quess-emi/digilocker/download-aadhaar'));
+app.post('/quess/digilocker/download-aadhaar', proxyProvider('/api/quess-emi/digilocker/download-aadhaar'));
 app.post('/api/quess-emi/calculate', proxyProvider('/api/quess-emi/calculate'));
 app.post('/api/quess-emi/apply', proxyProvider('/api/quess-emi/apply'));
 app.get(

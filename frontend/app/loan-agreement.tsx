@@ -14,7 +14,7 @@ import {
   updateApplicationData,
   useApplicationStore,
 } from '@/src/store/applicationStore';
-import { applyEmi } from '@/src/services/backendApi';
+import { completeQuessAgreementDisbursementFlow } from '@/src/services/backendApi';
 import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
 
 export default function LoanAgreementScreen() {
@@ -32,15 +32,15 @@ export default function LoanAgreementScreen() {
 
     try {
       setIsSubmitting(true);
-      await applyEmi(3);
+      await completeQuessAgreementDisbursementFlow('12121');
       updateApplicationData({ agreementAccepted: true });
       router.push('/application-status');
     } catch (requestError) {
       showModal(
-        'EMI apply failed',
+        'Agreement flow failed',
         requestError instanceof Error
           ? requestError.message
-          : 'Unable to apply EMI. Please try again.'
+          : 'Unable to complete agreement and OTP verification. Please try again.'
       );
     } finally {
       setIsSubmitting(false);
@@ -134,7 +134,7 @@ export default function LoanAgreementScreen() {
           disabled={!accepted || isSubmitting}
           activeOpacity={0.85}
         >
-          <Text style={styles.buttonText}>{isSubmitting ? 'Submitting...' : 'Accept Agreement'}</Text>
+          <Text style={styles.buttonText}>{isSubmitting ? 'Processing...' : 'Accept Agreement'}</Text>
           <Ionicons name="arrow-forward" size={20} color={COLORS.textWhite} />
         </TouchableOpacity>
       </View>

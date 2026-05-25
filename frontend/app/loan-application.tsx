@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '@/src/constants/colors';
 import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
@@ -18,6 +19,7 @@ import {
   getApplicationData,
   updateApplicationData,
 } from '@/src/store/applicationStore';
+import { submitQuessApplicant } from '@/src/services/backendApi';
 import { getShadowStyle } from '@/src/utils/shadows';
 
 type FieldKey =
@@ -56,6 +58,17 @@ export default function LoanApplicationScreen() {
   }));
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const latestApplicationData = {
+        ...getApplicationData(),
+      };
+
+      console.log('LOAN FORM PREFILL LOADED:', latestApplicationData);
+      setFormData(latestApplicationData);
+    }, [])
+  );
 
   const updateField = (field: FieldKey, value: string | boolean) => {
     setFormData((current) => ({
@@ -179,16 +192,15 @@ export default function LoanApplicationScreen() {
       ...formData,
       agreementAccepted: false,
       selfieUri: null,
-      backendApplicantId: null,
-      backendToken: null,
     };
 
     try {
       setIsSubmitting(true);
 
       updateApplicationData(nextApplicationData);
+      await submitQuessApplicant(nextApplicationData);
 
-      showToast('Application details saved. Continue with KYC.', 'success');
+      showToast('Application details submitted. Continue with KYC.', 'success');
       router.push('/kyc-selection');
     } catch (requestError) {
       showModal(

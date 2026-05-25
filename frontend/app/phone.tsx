@@ -14,18 +14,22 @@ import { AppButton } from '@/src/components/common/AppButton';
 import { AppScreen } from '@/src/components/layout/AppScreen';
 import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
 import { updateApplicationData } from '@/src/store/applicationStore';
+import { sendOtp } from '@/src/services/backendApi';
 import { digitsOnly, validatePhone } from '@/src/utils/validation';
 
 const journeyLogo = require('../assets/images/logoDashboard.png');
+const TEST_OTP_MOBILE = '9611177444';
+const DUMMY_OTP = '12121';
 
 export default function PhoneScreen() {
   const router = useRouter();
   const { showModal, showToast } = useFeedback();
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
 
   const isValid = useMemo(() => /^\d{10}$/.test(phoneNumber), [phoneNumber]);
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
     const error = validatePhone(phoneNumber);
 
     if (error) {
@@ -33,15 +37,34 @@ export default function PhoneScreen() {
       return;
     }
 
-    updateApplicationData({
-      mobile: phoneNumber,
-      phoneVerified: false,
-      backendToken: null,
-      backendApplicantId: null,
-      otpLastSentAt: new Date().toISOString(),
-    });
-    showToast('Demo OTP ready. Enter any 6-digit code to continue.', 'success');
-    router.push('/otp');
+    try {
+      setIsSendingOtp(true);
+      try {
+        await sendOtp(TEST_OTP_MOBILE);
+      } catch (requestError) {
+        console.warn('Send OTP API failed, continuing with dummy OTP:', requestError);
+      }
+
+      updateApplicationData({
+        mobile: TEST_OTP_MOBILE,
+        phoneVerified: false,
+        backendToken: null,
+        backendApplicantCode: null,
+        backendApplicantId: null,
+        otpLastSentAt: new Date().toISOString(),
+      });
+      showToast(`Use dummy OTP ${DUMMY_OTP} for +91 ${TEST_OTP_MOBILE}.`, 'success');
+      router.push('/otp');
+    } catch (requestError) {
+      showModal(
+        'OTP send failed',
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to send OTP. Please try again.'
+      );
+    } finally {
+      setIsSendingOtp(false);
+    }
   };
 
   return (
@@ -101,13 +124,9 @@ export default function PhoneScreen() {
           label="Send OTP"
           icon="arrow-forward"
           onPress={handleContinue}
-          disabled={!isValid}
-          loading={false}
+          disabled={!isValid || isSendingOtp}
+          loading={isSendingOtp}
         />
-
-        <Text style={styles.demoModeText}>
-          Demo OTP is enabled until the Quess API base URL is added.
-        </Text>
 
         <Text style={styles.termsText}>
           By continuing, you agree to our <Text style={styles.termsLink}>Terms &amp; Conditions</Text> and <Text style={styles.termsLink}>Privacy Policy</Text>.
@@ -251,11 +270,5 @@ const styles = StyleSheet.create({
   termsLink: {
     color: COLORS.primary,
     fontWeight: '700',
-  },
-  demoModeText: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    lineHeight: 16,
-    textAlign: 'center',
   },
 });

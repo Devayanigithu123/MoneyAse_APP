@@ -14,16 +14,18 @@ import { AppButton } from '@/src/components/common/AppButton';
 import { AppScreen } from '@/src/components/layout/AppScreen';
 import { useFeedback } from '@/src/components/feedback/FeedbackProvider';
 import { getApplicationData, updateApplicationData } from '@/src/store/applicationStore';
+import { sendOtp, verifyOtp } from '@/src/services/backendApi';
 import { validateOtp } from '@/src/utils/validation';
 
 const journeyLogo = require('../assets/images/logoDashboard.png');
+const DUMMY_OTP = '12121';
 
 export default function OTPScreen() {
   const router = useRouter();
   const { showModal, showToast } = useFeedback();
   const application = getApplicationData();
   const inputRefs = useRef<(TextInput | null)[]>([]);
-  const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [otp, setOtp] = useState(['', '', '', '', '']);
   const [timer, setTimer] = useState(30);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -47,7 +49,7 @@ export default function OTPScreen() {
     updated[index] = next;
     setOtp(updated);
 
-    if (next && index < 5) {
+    if (next && index < otp.length - 1) {
       inputRefs.current[index + 1]?.focus();
     }
   };
@@ -63,6 +65,12 @@ export default function OTPScreen() {
     try {
       setIsSubmitting(true);
 
+      if (otpValue !== DUMMY_OTP) {
+        showModal('Check OTP', `Enter dummy OTP ${DUMMY_OTP} to continue.`);
+        return;
+      }
+
+      await verifyOtp({ mobile: application.mobile, otp: otpValue });
       updateApplicationData({
         phoneVerified: true,
         otpLastSentAt: new Date().toISOString(),
@@ -81,16 +89,34 @@ export default function OTPScreen() {
     }
   };
 
-  const handleResend = () => {
+  const handleResend = async () => {
     if (timer > 0) {
       return;
     }
 
-    setTimer(30);
-    setOtp(['', '', '', '', '', '']);
-    updateApplicationData({ otpLastSentAt: new Date().toISOString() });
-    showToast('Demo OTP refreshed.', 'info');
-    inputRefs.current[0]?.focus();
+    try {
+      setIsSubmitting(true);
+      try {
+        await sendOtp(application.mobile);
+      } catch (requestError) {
+        console.warn('Resend OTP API failed, continuing with dummy OTP:', requestError);
+      }
+
+      setTimer(30);
+      setOtp(['', '', '', '', '']);
+      updateApplicationData({ otpLastSentAt: new Date().toISOString() });
+      showToast(`Use dummy OTP ${DUMMY_OTP} to continue.`, 'info');
+      inputRefs.current[0]?.focus();
+    } catch (requestError) {
+      showModal(
+        'OTP resend failed',
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to resend OTP. Please try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -109,7 +135,7 @@ export default function OTPScreen() {
 
       <Text style={styles.title}>Verify OTP</Text>
       <Text style={styles.subtitle}>
-        Enter the 6-digit code sent to <Text style={styles.phoneText}>+91 {application.mobile || '9876543210'}</Text>
+        Enter the 5-digit code sent to <Text style={styles.phoneText}>{application.mobile ? `+91 ${application.mobile}` : 'your mobile number'}</Text>
       </Text>
 
       <View style={styles.otpRow}>
@@ -146,7 +172,7 @@ export default function OTPScreen() {
       <View style={styles.infoCard}>
         <Ionicons name="shield-checkmark-outline" size={18} color={COLORS.success} />
         <Text style={styles.infoText}>
-          Demo mode: enter any 6-digit OTP to continue.
+          Use dummy OTP {DUMMY_OTP} to continue.
         </Text>
       </View>
 
@@ -155,7 +181,7 @@ export default function OTPScreen() {
           label="Verify & Continue"
           icon="arrow-forward"
           onPress={handleVerify}
-          disabled={otpValue.length !== 6}
+          disabled={otpValue.length !== 5}
           loading={isSubmitting}
         />
       </View>
